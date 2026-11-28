@@ -31,6 +31,9 @@ G = [
  ("zakki", "キッチン雑学", "キッチン雑学", ["みりんを", "切らした！"], "みりんを、切らした！", "酒＋砂糖", "酢＋砂糖"),
 ]
 
+# 投稿する順＝パート番号（答えの投稿が出る順）
+PART = {"pasta": 1, "zakki": 2, "soup": 3, "setsuyaku": 4, "side": 5, "don": 6, "main": 7, "dessert": 8}
+
 def post(path, params, body=None):
     r = urllib.request.Request(f"http://127.0.0.1:50021{path}?{urllib.parse.urlencode(params)}",
         data=json.dumps(body).encode() if body is not None else b"", method="POST", headers={"Content-Type": "application/json"})
@@ -112,80 +115,82 @@ def paste_clip(base, t, x0, y0):
 
 def background(t, accent):
     im = Image.new("RGB", (W, H), NAVY); d = ImageDraw.Draw(im, "RGBA")
-    off = (t * 240) % 240  # 斜めのしま模様が流れる（うすく）
+    off = (t * 80) % 240  # 斜めのしま模様が流れる（うすく）
     for i in range(-6, 16):
         x = i * 240 + off; d.polygon([(x, 0), (x + 90, 0), (x + 90 - 700, H), (x - 700, H)], fill=accent + (22,))
     return im.convert("RGBA")
 
-def build(outdir, g):
+def rise(base, im, cx, cy, x, dy=70, s0=0.9):
+    """下からスッと入って、少しはずんで止まる（傾けない）。x は 0→1 の進み具合"""
+    if x <= 0: return
+    a = ease(x / 0.6); sc = s0 + (1 - s0) * back(x)
+    plane(base, im, cx, cy + dy * (1 - ease(x)), scale=sc, alpha=a)
+
+def build(outdir, g, part):
     key, name, yomi, scene, scene_say, oa, ob = g
     w = outdir / "work3" / key; w.mkdir(parents=True, exist_ok=True)
-    lines = [(LAB, "実はこの30秒解説ラボ、姉妹アカウントがあるって、知ってましたか！？"),
+    first = (LAB, "実はこの30秒解説ラボ、姉妹アカウントがあるって、知ってましたか！？") if part == 1 else (LAB, f"30秒解説ラボの、姉妹アカウント紹介、パート{part}！")
+    lines = [first,
              (KIT, f"料理の知識なら、1分キッチンの、{yomi}！"),
              (KIT, f"こんな時、あなたなら、どうする？{scene_say}"),
-             (KIT, f"答えが気になる方は、1分キッチンの、{yomi}で！説明文の、アットマークから、チェックしてね！")]
+             (KIT, f"答えが気になるかたは、1分キッチンの、{yomi}で！説明文の、アットマークから、チェックしてね！")]
     durs = [tts(t, s, w / f"n{i}.wav") for i, (s, t) in enumerate(lines)]
     COUNT = 3.0
-    seg = [max(3.4, durs[0] + 0.3), max(2.8, durs[1] + 0.3), durs[2] + 0.3 + 0.6 + COUNT + 0.5, max(4.5, durs[3] + 1.0)]
+    seg = [max(3.0, durs[0] + 0.4), max(2.8, durs[1] + 0.3), durs[2] + 0.3 + 0.6 + COUNT + 0.5, max(4.5, durs[3] + 1.0)]
     starts = [0.0]; [starts.append(starts[-1] + s) for s in seg[:-1]]; T = sum(seg)
     lab = lab_icon(300); kit_raw = Image.open(ICONS / f"icon_{key}.png"); kit = circle_icon(kit_raw, 420); kit_s = circle_icon(kit_raw, 300)
-    h1 = [text_img("実はこの", 92, WHITE), text_img("30秒解説ラボ", 120, YEL, 6, NAVY), text_img("姉妹アカウントが", 92, WHITE), text_img("あるって知ってた！？", fit("あるって知ってた！？", 108, 1000), RED, 6, WHITE)]
+    if part == 1:
+        h1 = [text_img("実はこの", 92, WHITE), text_img("30秒解説ラボ", 120, YEL, 6, NAVY), text_img("姉妹アカウントが", 92, WHITE), text_img("あるって知ってた！？", fit("あるって知ってた！？", 108, 1000), RED, 6, WHITE)]
+    else:
+        h1 = [text_img("30秒解説ラボの", 88, WHITE), text_img("姉妹アカウント紹介", fit("姉妹アカウント紹介", 112, 1000), YEL, 6, NAVY), None, text_img(f"Part.{part}", 190, RED, 8, WHITE)]
+    badge = pill(f"姉妹アカウント紹介 Part.{part}", 36, (255, 255, 255, 40), WHITE)
     p_name = pill(f"1分キッチン｜{name}", fit(f"1分キッチン｜{name}", 72, 860), RED, WHITE)
     t_food = text_img("料理の知識なら", 84, WHITE)
     q_head = text_img("こんな時、", 84, WHITE); q_head2 = text_img("あなたならどうする？", 92, YEL, 5, NAVY)
     sc_card = card(scene, 900, 360, CREAM, INK, [72, 80], RED)
     a_card, b_card = opt_card("A", oa, 900, 170), opt_card("B", ob, 900, 170)
-    qm = text_img("？", 420, YEL, 10, NAVY)
-    e1 = text_img("答えが気になる方は", 80, WHITE); e3 = text_img("説明文の @ から", 70, WHITE); e4 = text_img("チェックしてね！", 96, YEL, 5, NAVY)
-    handle = pill(f"@ippun_kitchen.{key}", 58, YEL, NAVY)
+    qm = text_img("？", 360, YEL, 10, NAVY); qm_s = text_img("？", 150, YEL, 6, NAVY)
+    e1 = text_img("答えが気になるかたは", 80, WHITE); e3 = text_img("説明文の @ から", 70, WHITE); e4 = text_img("チェックしてね！", 96, YEL, 5, NAVY)
+    handle = pill(f"@ippun_kitchen.{key}", 58, YEL, NAVY); arr = text_img("▼", 90, YEL)
     fr = w / "frames"; fr.mkdir(exist_ok=True)
     for old in fr.glob("*.png"): old.unlink()
-    ticks = []
     for k in range(int(T * FPS)):
         t = k / FPS; s = max(i for i in range(4) if starts[i] <= t); lt = t - starts[s]
         im = background(t, YEL if s in (0, 2) else RED)
+        if s > 0: plane(im, badge, 60 + badge.width / 2, 90)
         if s == 0:
-            plane(im, lab, 540, 360, ry=(1 - ease(lt / 0.6)) * 360, scale=back(lt / 0.6))
-            for i, (ti, y) in enumerate(zip(h1, [640, 790, 960, 1110])):
-                x = lt - 0.35 - 0.28 * i; sc = 1 + 1.2 * (1 - ease(x / 0.25)) if x > 0 else 0
-                plane(im, ti, 540, y, rz=-5 * (1 - ease(x / 0.25)) + (-3 if i % 2 else 3), scale=sc)
-            if lt > 1.6:
-                plane(im, text_img("？", 220, YEL, 8, NAVY), 900, 360, rz=15 * math.sin(lt * 8), scale=back((lt - 1.6) / 0.3))
+            rise(im, lab, 540, 380, lt / 0.5, dy=40)
+            ys = [660, 800, 960, 1110] if part == 1 else [680, 820, None, 1060]
+            for i, (ti, y) in enumerate(zip(h1, ys)):
+                if ti is not None: rise(im, ti, 540, y, (lt - 0.3 - 0.22 * i) / 0.45)
         elif s == 1:
-            sl = 1 - ease(lt / 0.5)
-            plane(im, lab, 540 - 330 * ease(lt / 0.5), 470, scale=1 - 0.4 * ease(lt / 0.5))
-            plane(im, kit, 540 + 200 * (1 - ease(lt / 0.55)) + 700 * sl, 600, ry=sl * 540, rz=-20 * sl, scale=back(lt / 0.55))
-            plane(im, t_food, 540, 1000, scale=back((lt - 0.4) / 0.3))
-            plane(im, p_name, 540, 1160, ry=-25 + 25 * ease((lt - 0.6) / 0.4), scale=back((lt - 0.6) / 0.35))
+            m = ease(lt / 0.5)  # 30秒ラボのアイコンが左上へ小さく下がり、1分キッチンが入ってくる
+            plane(im, lab, 540 - 330 * m, 420 - 20 * m, scale=1 - 0.45 * m, alpha=1 - 0.3 * m)
+            rise(im, kit, 540, 640, (lt - 0.15) / 0.5, dy=90, s0=0.7)
+            rise(im, t_food, 540, 1010, (lt - 0.45) / 0.45)
+            rise(im, p_name, 540, 1170, (lt - 0.65) / 0.45)
         elif s == 2:
-            plane(im, q_head, 540, 230, scale=back(lt / 0.3)); plane(im, q_head2, 540, 340, rz=-3, scale=back((lt - 0.2) / 0.3))
-            sway = 4 * math.sin(lt * 2)
-            plane(im, sc_card, 540, 640, ry=-18 + sway + 70 * (1 - ease((lt - 0.4) / 0.5)), rx=8, scale=ease((lt - 0.4) / 0.3))
+            rise(im, q_head, 540, 260, lt / 0.45); rise(im, q_head2, 540, 370, (lt - 0.15) / 0.45)
+            rise(im, sc_card, 540, 660, (lt - 0.35) / 0.5, dy=90)
             ta = durs[2] * 0.55
-            plane(im, a_card, 540, 1000, ry=16 - sway + 90 * (1 - ease((lt - ta) / 0.4)), rx=6, scale=ease((lt - ta) / 0.25))
-            plane(im, b_card, 540, 1200, ry=-16 + sway - 90 * (1 - ease((lt - ta - 0.35) / 0.4)), rx=6, scale=ease((lt - ta - 0.35) / 0.25))
+            rise(im, a_card, 540, 1010, (lt - ta) / 0.45); rise(im, b_card, 540, 1210, (lt - ta - 0.25) / 0.45)
             cs = durs[2] + 0.3 + 0.6
             if cs <= lt < cs + COUNT:
                 rem = cs + COUNT - lt; n = math.ceil(rem)
-                if not ticks or ticks[-1] != (s, n): ticks.append((s, n)); tick_t = starts[s] + cs + (COUNT - n)
                 ring = Image.new("RGBA", (300, 300), (0, 0, 0, 0)); dr = ImageDraw.Draw(ring)
                 dr.ellipse([10, 10, 290, 290], fill=NAVY + (230,), outline=GRAY, width=16)
                 dr.arc([10, 10, 290, 290], -90, -90 + 360 * (rem / COUNT), fill=YEL, width=16)
                 nb = dr.textbbox((0, 0), str(n), font=F(150)); dr.text((150 - (nb[2] - nb[0]) / 2 - nb[0], 150 - (nb[3] - nb[1]) / 2 - nb[1]), str(n), font=F(150), fill=WHITE)
-                frac = n - rem; plane(im, ring, 540, 1530, ry=20 * math.sin(lt * 3), scale=1 + 0.25 * max(0, 1 - frac / 0.2))
+                frac = n - rem; plane(im, ring, 540, 1530, scale=1 + 0.12 * max(0, 1 - frac / 0.2))
             if lt >= cs + COUNT:
-                x = (lt - cs - COUNT) / 0.4
-                plane(im, qm, 540, 1520, ry=(1 - ease(x)) * 720, scale=back(x))
+                rise(im, qm, 540, 1520, (lt - cs - COUNT) / 0.45, dy=40, s0=0.6)
         else:
-            plane(im, qm, 860, 330, ry=lt * 160, scale=0.55)
-            plane(im, e1, 540, 330 if False else 520, scale=back(lt / 0.3))
-            plane(im, kit_s, 540, 790, ry=(1 - ease((lt - 0.2) / 0.5)) * 360, scale=back((lt - 0.2) / 0.5))
-            plane(im, p_name, 540, 1030, scale=back((lt - 0.5) / 0.3))
-            plane(im, e3, 540, 1230, scale=back((lt - 1.2) / 0.3))
-            plane(im, e4, 540, 1360, rz=-3, scale=back((lt - 1.4) / 0.3))
-            bob = 18 * math.sin(lt * 7)
-            plane(im, handle, 540, 1560 + bob, scale=back((lt - 1.8) / 0.35))
-            arr = text_img("▼", 90, YEL); plane(im, arr, 540, 1690 + bob * 1.5, scale=back((lt - 2.0) / 0.3))
+            rise(im, e1, 540, 470, lt / 0.45)
+            rise(im, kit_s, 540, 740, (lt - 0.15) / 0.5, s0=0.7); rise(im, qm_s, 760, 640, (lt - 0.3) / 0.45, dy=30, s0=0.6)
+            rise(im, p_name, 540, 990, (lt - 0.4) / 0.45)
+            rise(im, e3, 540, 1200, (lt - 1.1) / 0.45); rise(im, e4, 540, 1330, (lt - 1.3) / 0.45)
+            bob = 12 * math.sin(lt * 6) if lt > 2.2 else 0
+            rise(im, handle, 540, 1540, (lt - 1.7) / 0.45); rise(im, arr, 540, 1670 + bob, (lt - 1.9) / 0.45, dy=30)
         d = ImageDraw.Draw(im); ct = F(30); d.text(((W - d.textlength(CREDIT, font=ct)) / 2, H - 70), CREDIT, font=ct, fill=GRAY)
         im.convert("RGB").save(fr / f"{k:05d}.png")
     # 音：ナレーション、場面のはじめに「シュッ」、カウントダウンに「ピッ」、？で「ポン」
@@ -210,4 +215,4 @@ if __name__ == "__main__":
     outdir = Path(sys.argv[1]); outdir.mkdir(parents=True, exist_ok=True)
     only = sys.argv[2:] or [g[0] for g in G]
     for g in G:
-        if g[0] in only: build(outdir, g)
+        if g[0] in only: build(outdir, g, PART[g[0]])

@@ -129,7 +129,9 @@ def rise(base, im, cx, cy, x, dy=70, s0=0.9, spin=0):
 def build(outdir, g, part):
     key, name, yomi, scene, scene_say, oa, ob = g
     w = outdir / "work3" / key; w.mkdir(parents=True, exist_ok=True)
-    first = (LAB, "実はこの30秒解説ラボ、姉妹アカウントがあるって、知ってましたか！？") if part == 1 else (LAB, f"30秒解説ラボの、姉妹アカウント紹介、パート{part}！")
+    final = part == max(PART.values())
+    first = (LAB, "実はこの30秒解説ラボ、姉妹アカウントがあるって、知ってましたか！？") if part == 1 else \
+            (LAB, f"30秒解説ラボの、姉妹アカウント紹介、最終回！パート{part}！") if final else (LAB, f"30秒解説ラボの、姉妹アカウント紹介、パート{part}！")
     lines = [first,
              (KIT, f"料理の知識なら、1分キッチンの、{yomi}！"),
              (KIT, f"こんな時、あなたなら、どうする？{scene_say}"),
@@ -141,9 +143,11 @@ def build(outdir, g, part):
     lab = lab_icon(300); kit_raw = Image.open(ICONS / f"icon_{key}.png"); kit = circle_icon(kit_raw, 420); kit_s = circle_icon(kit_raw, 300)
     if part == 1:
         h1 = [text_img("実はこの", 92, WHITE), text_img("30秒解説ラボ", 120, YEL, 6, NAVY), text_img("姉妹アカウントが", 92, WHITE), text_img("あるって知ってた！？", fit("あるって知ってた！？", 108, 1000), RED, 6, WHITE)]
+    elif final:
+        h1 = [text_img("30秒解説ラボの", 88, WHITE), text_img("姉妹アカウント紹介", fit("姉妹アカウント紹介", 112, 1000), YEL, 6, NAVY), text_img("最終回", 170, RED, 8, WHITE), text_img(f"Part.{part}", 110, WHITE)]
     else:
         h1 = [text_img("30秒解説ラボの", 88, WHITE), text_img("姉妹アカウント紹介", fit("姉妹アカウント紹介", 112, 1000), YEL, 6, NAVY), None, text_img(f"Part.{part}", 190, RED, 8, WHITE)]
-    badge = pill(f"姉妹アカウント紹介 Part.{part}", 36, (255, 255, 255, 40), WHITE)
+    badge = pill("姉妹アカウント紹介 最終回" if final else f"姉妹アカウント紹介 Part.{part}", 36, (255, 255, 255, 40), WHITE)
     p_name = pill(f"1分キッチン｜{name}", fit(f"1分キッチン｜{name}", 72, 860), RED, WHITE)
     t_food = text_img("料理の知識なら", 84, WHITE)
     q_head = text_img("こんな時、", 84, WHITE); q_head2 = text_img("あなたならどうする？", 92, YEL, 5, NAVY)
@@ -160,7 +164,7 @@ def build(outdir, g, part):
         if s > 0: plane(im, badge, 60 + badge.width / 2, 90)
         if s == 0:
             rise(im, lab, 540, 380, lt / 0.7, dy=40, spin=360)
-            ys = [660, 800, 960, 1110] if part == 1 else [680, 820, None, 1060]
+            ys = [660, 800, 960, 1110] if part == 1 else [640, 780, 990, 1170] if final else [680, 820, None, 1060]
             for i, (ti, y) in enumerate(zip(h1, ys)):
                 if ti is not None: rise(im, ti, 540, y, (lt - 0.3 - 0.22 * i) / 0.45)
         elif s == 1:

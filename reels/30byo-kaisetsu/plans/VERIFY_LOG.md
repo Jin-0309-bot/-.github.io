@@ -563,3 +563,7 @@ E01〜E56：確認済み（english1/data.py、english2/data.py の作成時に�
 | KC03 | zakki_014 玉ねぎの涙 | 冷やすと成分が広がりにくい、よく切れる包丁で成分が出にくい、効き目に個人差 | macaro-ni.jp/13042、delishkitchen.tv/articles/2367、tokubai.co.jp/news/articles/2309 |
 | KC04 | zakki_011 バターの代用 | マーガリンは同じ量で使える、塩分があるので味見、コクはひかえめ | macaro-ni.jp/14863、macaro-ni.jp/161344、delishkitchen.tv/articles/261 |
 | KC05 | zakki_019 片栗粉の代用 | コーンスターチを水で溶いて片栗粉と同じように使える、小麦粉はとろみがつきにくい | tokubai.co.jp/news/articles/3152、delishkitchen.tv/articles/75、furunavi.jp/discovery/?p=13669 |
+| KC06 | zakki_016 生クリームの代用 | 牛乳＋バターで代用、泡立てない料理（シチュー・クリーム煮）向き、牛乳は泡立ててもホイップにならない | macaro-ni.jp/39550、lifehacker.jp/article/120826substitutecream/、macaro-ni.jp/121870 |
+| KC07 | zakki_025 ほうれん草の下ゆで | 根元から入れると火の通りがそろう、さっとゆでて冷水にとると色よく・えぐみが抜けやすい | weathernews.jp/news/202501/090105/、macaro-ni.jp/157552、tokubai.co.jp/news/articles/5526 |
+
+KC01〜KC07 の最後の場面は、話題に合う 1分キッチンのジャンル（主菜・節約リメイク・汁物・デザート・一品もの丼・パスタ・前菜副菜）とキッチン雑学を紹介する（事実の主張ではなく案内）。

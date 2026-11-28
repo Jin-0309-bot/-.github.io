@@ -553,3 +553,13 @@ E01〜E56：確認済み（english1/data.py、english2/data.py の作成時に�
 
 ### 解決後の集計
 500本すべてが「OK」「修正」「差し替え（確認済みの新しい案）」のいずれかになり、要再確認は0本。すべて台本・動画にできる状態。
+
+## KC01〜KC05（料理クイズ：1分キッチン｜キッチン雑学の宣伝用）
+内容はすべて 1分キッチン キッチン雑学（claude/kitchen-zakki の recipes/zakki.json・zakki_VERIFY.md）で出典を確かめた記述から取った。新しい事実は足していない。
+| 回 | 元の雑学 | 確かめたこと | 出典 |
+|---|---|---|---|
+| KC01 | zakki_001 みりんの代用 | みりん大さじ1＝酒大さじ1＋砂糖小さじ1（酒3：砂糖1）。砂糖だけではうまみ・香り・照りは補えない | delishkitchen.tv/articles/151、macaro-ni.jp/49354、furunavi.jp/discovery/?p=13645 |
+| KC02 | zakki_033 じゃがいもの保存 | 光の当たらない涼しい場所、紙袋や段ボール。芽・緑色の部分に天然毒素、芽は根元ごと取る | 農林水産省 maff.go.jp/j/syouan/seisaku/solanine/yobou/yobou.html ほか |
+| KC03 | zakki_014 玉ねぎの涙 | 冷やすと成分が広がりにくい、よく切れる包丁で成分が出にくい、効き目に個人差 | macaro-ni.jp/13042、delishkitchen.tv/articles/2367、tokubai.co.jp/news/articles/2309 |
+| KC04 | zakki_011 バターの代用 | マーガリンは同じ量で使える、塩分があるので味見、コクはひかえめ | macaro-ni.jp/14863、macaro-ni.jp/161344、delishkitchen.tv/articles/261 |
+| KC05 | zakki_019 片栗粉の代用 | コーンスターチを水で溶いて片栗粉と同じように使える、小麦粉はとろみがつきにくい | tokubai.co.jp/news/articles/3152、delishkitchen.tv/articles/75、furunavi.jp/discovery/?p=13669 |

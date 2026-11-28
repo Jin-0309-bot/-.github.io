@@ -63,12 +63,8 @@ def circle_icon(im, size):
     im = im.convert("RGBA").resize((size, size)); m = Image.new("L", (size, size), 0)
     ImageDraw.Draw(m).ellipse([0, 0, size - 1, size - 1], fill=255); out = Image.new("RGBA", (size, size), (0, 0, 0, 0)); out.paste(im, (0, 0), m)
     ring = ImageDraw.Draw(out); ring.ellipse([2, 2, size - 3, size - 3], outline=WHITE, width=max(4, size // 60)); return out
-def lab_icon(size):  # 30秒解説ラボのアイコン（紺の地に黄色の「30秒」、白い帯に「解説ラボ」）
-    im = Image.new("RGB", (1080, 1080), (27, 42, 74)); d = ImageDraw.Draw(im)
-    def c(y, t, s, col):
-        bb = d.textbbox((0, 0), t, font=F(s)); d.text(((1080 - (bb[2] - bb[0])) / 2 - bb[0], y - bb[1]), t, font=F(s), fill=col)
-    c(200, "30秒", 300, YEL); d.rectangle([0, 600, 1080, 790], fill=WHITE); c(632, "解説ラボ", 120, (27, 42, 74))
-    return circle_icon(im, size)
+def lab_icon(size):  # 30秒解説ラボの本物のアイコン
+    return circle_icon(Image.open(here.parent.parent / "30byo-kaisetsu" / "icon_30byo.png"), size)
 def card(lines, w, h, bg, fg, sizes, accent=None):
     im = Image.new("RGBA", (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     d.rounded_rectangle([0, 0, w - 1, h - 1], radius=48, fill=bg, outline=accent or bg, width=8 if accent else 0)

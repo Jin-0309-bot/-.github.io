@@ -120,11 +120,11 @@ def background(t, accent):
         x = i * 240 + off; d.polygon([(x, 0), (x + 90, 0), (x + 90 - 700, H), (x - 700, H)], fill=accent + (22,))
     return im.convert("RGBA")
 
-def rise(base, im, cx, cy, x, dy=70, s0=0.9):
-    """下からスッと入って、少しはずんで止まる（傾けない）。x は 0→1 の進み具合"""
+def rise(base, im, cx, cy, x, dy=70, s0=0.9, spin=0):
+    """下からスッと入って、少しはずんで止まる（傾けない）。x は 0→1 の進み具合。spin は回転（度、アイコン用）"""
     if x <= 0: return
     a = ease(x / 0.6); sc = s0 + (1 - s0) * back(x)
-    plane(base, im, cx, cy + dy * (1 - ease(x)), scale=sc, alpha=a)
+    plane(base, im, cx, cy + dy * (1 - ease(x)), ry=spin * (1 - ease(x)), scale=sc, alpha=a)
 
 def build(outdir, g, part):
     key, name, yomi, scene, scene_say, oa, ob = g
@@ -159,14 +159,14 @@ def build(outdir, g, part):
         im = background(t, YEL if s in (0, 2) else RED)
         if s > 0: plane(im, badge, 60 + badge.width / 2, 90)
         if s == 0:
-            rise(im, lab, 540, 380, lt / 0.5, dy=40)
+            rise(im, lab, 540, 380, lt / 0.7, dy=40, spin=360)
             ys = [660, 800, 960, 1110] if part == 1 else [680, 820, None, 1060]
             for i, (ti, y) in enumerate(zip(h1, ys)):
                 if ti is not None: rise(im, ti, 540, y, (lt - 0.3 - 0.22 * i) / 0.45)
         elif s == 1:
             m = ease(lt / 0.5)  # 30秒ラボのアイコンが左上へ小さく下がり、1分キッチンが入ってくる
             plane(im, lab, 540 - 330 * m, 420 - 20 * m, scale=1 - 0.45 * m, alpha=1 - 0.3 * m)
-            rise(im, kit, 540, 640, (lt - 0.15) / 0.5, dy=90, s0=0.7)
+            rise(im, kit, 540, 640, (lt - 0.15) / 0.7, dy=90, s0=0.7, spin=540)
             rise(im, t_food, 540, 1010, (lt - 0.45) / 0.45)
             rise(im, p_name, 540, 1170, (lt - 0.65) / 0.45)
         elif s == 2:
@@ -186,7 +186,7 @@ def build(outdir, g, part):
                 rise(im, qm, 540, 1520, (lt - cs - COUNT) / 0.45, dy=40, s0=0.6)
         else:
             rise(im, e1, 540, 470, lt / 0.45)
-            rise(im, kit_s, 540, 740, (lt - 0.15) / 0.5, s0=0.7); rise(im, qm_s, 760, 640, (lt - 0.3) / 0.45, dy=30, s0=0.6)
+            rise(im, kit_s, 540, 740, (lt - 0.15) / 0.7, s0=0.7, spin=360); rise(im, qm_s, 760, 640, (lt - 0.3) / 0.45, dy=30, s0=0.6)
             rise(im, p_name, 540, 990, (lt - 0.4) / 0.45)
             rise(im, e3, 540, 1200, (lt - 1.1) / 0.45); rise(im, e4, 540, 1330, (lt - 1.3) / 0.45)
             bob = 12 * math.sin(lt * 6) if lt > 2.2 else 0

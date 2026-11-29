@@ -4,12 +4,12 @@
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE everyday study
-   IDEA a rail-ticket style flashcard on a red field
+   IDEA a rail-ticket style flashcard in black and white
    PICTURE the single large card, flipping between English and Japanese
-   COLOUR Swiss red ground, white card, near-black ink, alpine blue accent for "known"
+   COLOUR plain black and white
    TYPE Outfit for English + Zen Kaku Gothic New for Japanese
    LAYOUT title row, then card centred full width, controls under it; same on phone */
-:root{color-scheme:light dark;--bg:light-dark(#d52b1e,#2a0c0a);--card:light-dark(#ffffff,#1e1918);--ink:light-dark(#1a1414,#f4eeec);--soft:light-dark(#6d6060,#b5a8a5);--line:light-dark(#eadfdd,#3a302e);--on:light-dark(#ffffff,#f4eeec);--ok:light-dark(#1f6fb8,#6fb4f0);--chip:light-dark(#fbe9e7,#3a1a17);--chipink:light-dark(#b0241a,#ff9a8f)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#000000);--card:light-dark(#ffffff,#111111);--ink:light-dark(#111111,#f2f2f2);--soft:light-dark(#6b6b6b,#9e9e9e);--line:light-dark(#e3e3e3,#2c2c2c);--on:light-dark(#111111,#f2f2f2);--ok:light-dark(#111111,#f2f2f2);--chip:light-dark(#eeeeee,#262626);--chipink:light-dark(#111111,#f2f2f2)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -27,7 +27,7 @@ h1{margin:0;font:700 clamp(26px,5vw,36px)/1.1 "Zen Kaku Gothic New",sans-serif;l
 .stage{perspective:1400px}
 .card{position:relative;width:100%;height:clamp(300px,52vh,420px);cursor:pointer;transform-style:preserve-3d;transition:transform .45s cubic-bezier(.3,.7,.3,1);border:0;padding:0;background:none;font:inherit;color:inherit;display:block}
 .card.flip{transform:rotateY(180deg)}
-.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--card);border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 22px;text-align:center;box-shadow:0 2px 0 rgba(0,0,0,.12)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--card);border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 22px;text-align:center;border:1.5px solid var(--ink)}
 .face::before{content:"";position:absolute;left:0;right:0;top:56px;border-top:2px dashed var(--line)}
 .back{transform:rotateY(180deg)}
 .top{position:absolute;top:14px;left:20px;right:20px;display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--soft)}
@@ -38,7 +38,7 @@ h1{margin:0;font:700 clamp(26px,5vw,36px)/1.1 "Zen Kaku Gothic New",sans-serif;l
 .mean{font-size:clamp(20px,4.6vw,26px);font-weight:500;line-height:1.5;max-width:30em}
 .mean small{display:block;margin-top:10px;font-size:16px;color:var(--soft);font-weight:400}
 .mark{position:absolute;top:12px;right:20px}
-.known .face{box-shadow:inset 0 0 0 3px var(--ok)}
+.known .face{box-shadow:inset 0 0 0 2px var(--ok)}
 .ok{color:var(--ok);font-weight:700}
 .ctl{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) auto;gap:10px}
 .ctl .yes{background:var(--on);color:var(--bg);border-color:var(--on);font-weight:700}

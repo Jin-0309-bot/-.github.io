@@ -1,12 +1,12 @@
 ---
 name: yt-vocab
-description: YouTube動画のURL（または貼り付けた字幕）から、覚えるべき英単語（動詞・形容詞・副詞、基本語と名詞を除く）を原型・イギリス英語で抽出し、日本語の意味つきの表とCSVを作る。「/yt-vocab <URL>」やYouTubeのURLを送って単語帳を作ってと言われたときに使う。
+description: YouTube動画のURL（または貼り付けた字幕）から、覚えるべき英単語（動詞・形容詞・副詞、基本語と名詞を除く）を原型・イギリス英語で抽出し、カタカナ読み・日本語の意味つきの表とCSV、フラッシュカードを作る。「/yt-vocab <URL>」やYouTubeのURLを送って単語帳を作ってと言われたときに使う。
 ---
 
 # YouTube 単語帳（yt-vocab）
 
 入力: YouTube の URL（`$ARGUMENTS`）。字幕テキストが直接貼られた場合はそれを使う。
-出力: `単語 / 品詞 / 日本語の意味` の CSV と表。説明ドキュメントは作らない。
+出力: `単語 / 読み / 品詞 / 日本語の意味` の CSV と表、フラッシュカード（Artifact）。説明ドキュメントは作らない。
 
 `SKILL_DIR` = このファイルがあるディレクトリ。`OUT` = スクラッチパッド（なければ作業ディレクトリ）の `yt-vocab/<動画ID>/`。
 
@@ -39,11 +39,15 @@ description: YouTube動画のURL（または貼り付けた字幕）から、覚
    - 品詞は 動 / 形 / 副（複数なら「副/接」のように）。
    - 意味は**動画での使われ方**に合わせた日本語。熟語・決まり文句は括弧で添える
      （例: `pass`→「通る（pass out＝意識を失う、寝落ちする）」）。
-   - 形式: `[{"word":"lie","pos":"動","meaning":"横たわる（過去形 lay）"}, ...]`
+   - 読みは**イギリス英語寄りのだいたいのカタカナ**（例: either→アイザー、pass→パース、dive→ダイヴ）。
+   - 形式: `[{"word":"lie","kana":"ライ","pos":"動","meaning":"横たわる（過去形 lay）"}, ...]`
 
 6. **出力**
-   `python3 $SKILL_DIR/scripts/build.py $OUT/vocab.json $OUT`
-   → `vocab_ja.csv` と `vocab_ja.md`。CSV をユーザーに送り（SendUserFile が使えればそれで）、
-   チャットには表（`vocab_ja.md` の中身）を出す。
+   `python3 $SKILL_DIR/scripts/build.py $OUT/vocab.json $OUT --title "<動画の内容を表す短い名前>単語カード" --key yt-vocab-<動画ID>`
+   → `vocab_ja.csv`・`vocab_ja.md`・`cards.html`。
+   - CSV をユーザーに送る（SendUserFile が使えればそれで）。チャットには表（`vocab_ja.md` の中身）を出す。
+   - `cards.html` を Artifact ツールで公開する（quickstart・デザイン検討は不要。テンプレートは完成品）。
+     初回は `icon: "cards"`、`description` は「<動画の内容>から抜き出した<N>語の英単語フラッシュカード（カタカナ読み・日本語の意味つき）。」
+     Artifact ツールがない環境では `cards.html` をファイルとして渡す。
 
-7. **報告**（短く）: 語数、直した誤認識の一覧、直さなかった不明箇所、イギリス英語に変えた語。
+7. **報告**（短く）: 語数、カードのリンク、直した誤認識の一覧、直さなかった不明箇所、イギリス英語に変えた語。

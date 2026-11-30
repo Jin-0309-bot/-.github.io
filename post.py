@@ -38,6 +38,12 @@ if os.environ.get("FORCE") != "true" and posted_file.exists():
             print(f"{d} の{n}の枠はもう投稿済みです（{lines[-1][0]} {lines[-1][1]} {lines[-1][2]}）"); sys.exit(0)
 vid = todo[0]
 caption = json.loads((here / "captions.json").read_text())[vid]
+# コメントを誘う一言を、選択肢（A：…　B：…）のすぐ下に足す
+_ls = caption.split("\n")
+for _i, _l in enumerate(_ls):
+    if _l.startswith("A：") and "B：" in _l:
+        _ls.insert(_i + 1, "あなたはA？B？コメントで教えてね👇"); break
+caption = "\n".join(_ls)
 video = here / "videos" / f"{vid}.mp4"
 size = video.stat().st_size
 print(f"投稿する回：{vid}（{size} bytes）")

@@ -1,0 +1,146 @@
+<title>__TITLE__</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday study
+   IDEA a rail-ticket style flashcard in black and white
+   PICTURE the single large card, flipping between English and Japanese
+   COLOUR plain black and white
+   TYPE Outfit for English + Zen Kaku Gothic New for Japanese
+   LAYOUT title row, then card centred full width, controls under it; same on phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#000000);--card:light-dark(#ffffff,#111111);--ink:light-dark(#111111,#f2f2f2);--soft:light-dark(#6b6b6b,#9e9e9e);--line:light-dark(#e3e3e3,#2c2c2c);--on:light-dark(#111111,#f2f2f2);--ok:light-dark(#111111,#f2f2f2);--chip:light-dark(#eeeeee,#262626);--chipink:light-dark(#111111,#f2f2f2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:720px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;gap:18px;padding-block:24px 32px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 20px;color:var(--on)}
+h1{margin:0;font:700 clamp(26px,5vw,36px)/1.1 "Zen Kaku Gothic New",sans-serif;letter-spacing:-.01em}
+.sub{margin:4px 0 0;font-size:14px;opacity:.85}
+.count{font:700 15px "Outfit",sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar{height:6px;border-radius:3px;background:color-mix(in srgb,var(--on) 25%,transparent);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--on);width:0;transition:width .3s}
+.tabs{display:flex;flex-wrap:wrap;gap:8px}
+.tabs button,.ctl button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:22px;border:1.5px solid color-mix(in srgb,var(--on) 60%,transparent);background:transparent;color:var(--on);cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--on);color:var(--bg);border-color:var(--on)}
+.stage{perspective:1400px}
+.card{position:relative;width:100%;height:clamp(300px,52vh,420px);cursor:pointer;transform-style:preserve-3d;transition:transform .45s cubic-bezier(.3,.7,.3,1);border:0;padding:0;background:none;font:inherit;color:inherit;display:block}
+.card.flip{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--card);border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 22px;text-align:center;border:1.5px solid var(--ink)}
+.face::before{content:"";position:absolute;left:0;right:0;top:56px;border-top:2px dashed var(--line)}
+.back{transform:rotateY(180deg)}
+.top{position:absolute;top:14px;left:20px;right:20px;display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--soft)}
+.pos{background:var(--chip);color:var(--chipink);font-weight:700;padding:3px 10px;border-radius:12px;font-size:13px}
+.kana{font-size:15px;color:var(--soft);letter-spacing:.08em;margin-bottom:2px}
+.word{font:700 clamp(40px,10vw,72px)/1.05 "Outfit",sans-serif;letter-spacing:-.02em;overflow-wrap:anywhere}
+.hint{position:absolute;bottom:14px;font-size:13px;color:var(--soft)}
+.mean{font-size:clamp(20px,4.6vw,26px);font-weight:500;line-height:1.5;max-width:30em}
+.mean small{display:block;margin-top:10px;font-size:16px;color:var(--soft);font-weight:400}
+.mark{position:absolute;top:12px;right:20px}
+.known .face{box-shadow:inset 0 0 0 2px var(--ok)}
+.ok{color:var(--ok);font-weight:700}
+.ctl{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) auto;gap:10px}
+.ctl .yes{background:var(--on);color:var(--bg);border-color:var(--on);font-weight:700}
+.ctl .round{width:48px;padding:0;font-size:20px}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
+.row button{font:inherit;font-size:14px;min-height:40px;padding:0 14px;border-radius:20px;border:1.5px solid color-mix(in srgb,var(--on) 45%,transparent);background:transparent;color:var(--on);cursor:pointer}
+.empty{color:var(--on);text-align:center;font-size:18px;padding:60px 0}
+button:focus-visible{outline:3px solid var(--on);outline-offset:2px}
+button:active{transform:scale(.97)}
+.card:active{transform:none}.card.flip:active{transform:rotateY(180deg)}
+@media(max-width:480px){.ctl{grid-template-columns:auto minmax(0,1fr) auto}.ctl .no{grid-column:1/-1;order:5}}
+@media(prefers-reduced-motion:reduce){.card{transition:none}.bar i{transition:none}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>__TITLE__</h1>
+      <p class="sub">タップで意味、左右スワイプで次へ・__COUNT__語</p>
+    </div>
+    <div class="count" id="count"></div>
+  </header>
+  <div class="bar"><i id="prog"></i></div>
+  <div class="tabs" role="group" aria-label="出題範囲">
+    <button id="f-all" aria-pressed="true">全部</button>
+    <button id="f-todo" aria-pressed="false">まだの単語</button>
+    <button id="f-done" aria-pressed="false">覚えた単語</button>
+    <button id="mode" aria-pressed="false">日本語→英語</button>
+  </div>
+
+  <div class="stage" id="stage">
+    <button class="card" id="card" aria-label="カードをめくる">
+      <div class="face front">
+        <div class="top"><span id="n1"></span><span class="pos" id="p1"></span></div>
+        <div id="fA"></div>
+        <div class="hint">タップで答え</div>
+      </div>
+      <div class="face back">
+        <div class="top"><span id="n2"></span><span class="pos" id="p2"></span></div>
+        <div id="fB"></div>
+      </div>
+    </button>
+  </div>
+  <div class="empty" id="empty" hidden>このグループに単語はありません</div>
+
+  <div class="ctl" id="ctl">
+    <button class="round" id="prev" aria-label="前へ">‹</button>
+    <button class="no" id="no">まだ</button>
+    <button class="yes" id="yes">覚えた ✓</button>
+    <button class="round" id="next" aria-label="次へ">›</button>
+  </div>
+  <div class="row">
+    <button id="shuffle">シャッフル</button>
+    <button id="reset">覚えた印をリセット</button>
+  </div>
+</div>
+
+<script>
+{
+const D=__DATA__;
+const KEY='__KEY__';
+let known=new Set();
+try{known=new Set(JSON.parse(localStorage.getItem(KEY)||'[]'))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify([...known]))}catch(e){}};
+let order=D.map((_,i)=>i),filter='all',jaFirst=false,pos=0,list=[];
+const $=id=>document.getElementById(id);
+const card=$('card');
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function enFace(w){const f=document.createDocumentFragment();f.append(el('div','kana',w[1]),el('div','word',w[0]));return f}
+function jaFace(w){const m=w[3],i=m.indexOf('（'),f=el('div','mean');if(i>0){f.append(m.slice(0,i));f.append(el('small','',m.slice(i)))}else f.textContent=m;return f}
+function build(){list=order.filter(i=>filter==='all'||(filter==='done')===known.has(D[i][0]));if(pos>=list.length)pos=Math.max(0,list.length-1);render()}
+function render(){
+  const has=list.length>0;$('stage').hidden=!has;$('empty').hidden=has;$('ctl').style.visibility=has?'visible':'hidden';
+  $('count').textContent='覚えた '+known.size+' / '+D.length;
+  $('prog').style.width=(known.size/D.length*100)+'%';
+  if(!has)return;
+  const w=D[list[pos]];
+  card.classList.remove('flip');
+  card.classList.toggle('known',known.has(w[0]));
+  const n=(pos+1)+' / '+list.length+(known.has(w[0])?'　✓ 覚えた':'');
+  $('n1').textContent=n;$('n2').textContent=n;$('p1').textContent=w[2];$('p2').textContent=w[2];
+  $('fA').replaceChildren(jaFirst?jaFace(w):enFace(w));
+  $('fB').replaceChildren(jaFirst?enFace(w):jaFace(w));
+}
+const go=d=>{if(!list.length)return;pos=(pos+d+list.length)%list.length;render()};
+function markAs(v){if(!list.length)return;const w=D[list[pos]][0];v?known.add(w):known.delete(w);save();
+  if(filter!=='all'){build();return}go(1)}
+card.addEventListener('click',()=>card.classList.toggle('flip'));
+$('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);
+$('yes').onclick=()=>markAs(true);$('no').onclick=()=>markAs(false);
+$('shuffle').onclick=()=>{for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}pos=0;build()};
+let armed=false;
+$('reset').onclick=e=>{if(!armed){armed=true;e.target.textContent='本当にリセット？もう一度押す';setTimeout(()=>{armed=false;e.target.textContent='覚えた印をリセット'},3000);return}
+  armed=false;e.target.textContent='覚えた印をリセット';known.clear();save();build()};
+const tabs={'f-all':'all','f-todo':'todo','f-done':'done'};
+for(const id in tabs)$(id).onclick=()=>{filter=tabs[id];for(const k in tabs)$(k).setAttribute('aria-pressed',k===id);pos=0;build()};
+$('mode').onclick=()=>{jaFirst=!jaFirst;$('mode').setAttribute('aria-pressed',jaFirst);render()};
+let sx=null;card.addEventListener('touchstart',e=>{sx=e.touches[0].clientX},{passive:true});
+card.addEventListener('touchend',e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>60){e.preventDefault();go(dx<0?1:-1)}});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
+  if(e.key==='ArrowRight')go(1);else if(e.key==='ArrowLeft')go(-1);
+  else if(e.key===' '){e.preventDefault();card.classList.toggle('flip')}});
+build();
+}
+</script>

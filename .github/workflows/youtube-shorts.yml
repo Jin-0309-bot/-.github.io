@@ -1,0 +1,51 @@
+name: 30秒解説ラボ YouTube ショート投稿
+
+on:
+  # 本来の合図：外部サービス（cron-job.org）が毎日 18:00（日本時間）に workflow_dispatch を送る
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "post＝投稿する／test＝1本目を非公開でテスト投稿（記録しない。審査用の画面録画に使う）"
+        type: choice
+        options: [post, test]
+        default: post
+      force:
+        description: "時間・1日1本の制限を無視して投稿する（手動で追加したいときだけ）"
+        type: boolean
+        default: false
+  # 予備：外部からの合図が来なかったとき用（18:00〜23:59 以外に遅れて動いたときは何もしない）
+  schedule:
+    - cron: "53 9 * * *"   # 18:53（日本時間）
+
+permissions:
+  contents: write
+
+concurrency:
+  group: youtube-shorts
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: reels-videos
+      - name: YouTube に投稿する
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          MODE: ${{ github.event.inputs.mode || 'post' }}
+          FORCE: ${{ github.event.inputs.force == 'true' && 'true' || 'false' }}
+        run: python3 youtube_post.py
+      - name: 投稿記録を保存する
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add posted_youtube.txt
+          git commit -m "YouTube：投稿記録を更新" || exit 0
+          git pull --rebase origin reels-videos
+          git push origin HEAD:reels-videos

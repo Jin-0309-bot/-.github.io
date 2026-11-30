@@ -56,7 +56,17 @@ def wait_ready(token, cid):
         time.sleep(5)
     raise RuntimeError("処理が5分で終わりませんでした")
 
+def with_prompt(dish, caption):
+    """コメントを誘う一言を「保存して…」の行のすぐ上に足す"""
+    line = "役に立った人は💡でコメントしてね" if dish.startswith("zakki_") else "作ってみたい人は🍳でコメントしてね"
+    ls = caption.split("\n")
+    for i, l in enumerate(ls):
+        if l.startswith("保存して"):
+            ls.insert(i, line); return "\n".join(ls)
+    return caption.rstrip("\n") + "\n\n" + line + "\n"
+
 def post_one(token, ig_id, dish, caption, n_images):
+    caption = with_prompt(dish, caption)
     children = []
     for i in range(1, n_images + 1):
         c = call(token, "POST", f"{api_for(token)}/{ig_id}/media", data=dict(image_url=f"{RAW}/{dish}/{i}.jpg", is_carousel_item="true"))

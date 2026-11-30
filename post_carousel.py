@@ -126,6 +126,9 @@ def main():
     order = cfg["order"]
     due = [a for i, a in enumerate(order) if i % 3 == day % 3]
     force = os.environ.get("FORCE") == "true"
+    # 投稿してよいのは 17:00〜23:59（日本時間）。GitHub の予備の実行が遅れて深夜・朝に動いたときは何もしない
+    if not force and not (17 <= now.hour <= 23):
+        print(f"いまは {now.strftime('%H:%M')}。投稿の時間（17:00〜23:59）ではないので何もしません"); return
     print(f"{today}：開始から{day + 1}日目。今日の担当：{', '.join(due)}")
     failed = False
     found = discover(cfg) if due else {}

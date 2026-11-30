@@ -42,7 +42,9 @@ for line in (here / "posted.txt").read_text().splitlines():
     for key, label in METRICS:  # 項目ごとに取る（使えない項目は飛ばす）
         r = get(f"{mid}/insights", metric=key)
         if r.get("data"): vals[label] = r["data"][0]["values"][0]["value"]
-    if not vals:  # インサイトの権限がないときは、取れる数字だけ記録する
+    if not vals:  # インサイトの権限がないときは、取れる数字だけ記録する（原因を調べるため、最初の1回だけエラーを表示）
+        if not globals().get("_shown"):
+            print("インサイトが取れません：", str(get(f"{mid}/insights", metric="views").get("error", ""))[:300]); globals()["_shown"] = True
         b = get(mid, fields="like_count,comments_count")
         if "like_count" in b: vals["いいね"] = b["like_count"]
         if "comments_count" in b: vals["コメント"] = b["comments_count"]

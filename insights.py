@@ -22,6 +22,9 @@ def get(path, **params):
 
 out = here / "insights.md"
 text = out.read_text() if out.exists() else "# 投稿24時間後のインサイト（30秒解説ラボ）\n\n各回、投稿からおよそ24時間後に1回だけ記録します。新しい回は下に追加されます。\n"
+# 前に権限がなくて再生数などを取れなかった回は、記録を消して取り直す
+parts = re.split(r"(?=^## )", text, flags=re.M)
+text = "".join(x for x in parts if not (x.startswith("## ") and "未取得" in x))
 done = set(re.findall(r"^## (\S+)", text, re.M))
 caps = json.loads((here / "captions.json").read_text())
 now = datetime.now(JST)

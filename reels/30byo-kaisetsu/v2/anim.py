@@ -10,6 +10,8 @@ BOLD = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
 REG = "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"
 BG, FG, SUB, ACC, DIM, OK, NG = (16, 28, 48), (255, 255, 255), (178, 192, 214), (255, 196, 64), (60, 80, 110), (72, 200, 140), (120, 132, 156)
 SPEED, GAP, COUNT = 1.2, 0.25, 3.0
+import os
+CTA = os.environ.get("CTA", "1") == "1"  # ①コメントのお願い ②フォローの案内 を画面に出す
 _fc = {}
 def font(p, s):
     if (p, s) not in _fc: _fc[(p, s)] = ImageFont.truetype(p, s, index=0)
@@ -50,6 +52,8 @@ def build(v, out_dir):
             tl[-1]["quiz"] = tl[-2]
     T = round(t + 0.4, 2)
     for i, e in enumerate(tl): e["end"] = tl[i + 1]["start"] if i + 1 < len(tl) else T
+    ans = next((x["count_start"] + COUNT for x in tl if "count_start" in x), None)
+    for e in tl: e["ans_t"] = ans
     # 音声：ナレーション＋効果音
     for i, e in enumerate(tl): (out_dir / f"n{i}.wav").write_bytes(e["wav"])
     sfx = out_dir / "sfx"; sfx.mkdir(exist_ok=True)
@@ -150,8 +154,14 @@ def frame(v, e, now, T):
             d.text((cx - (bb[2] - bb[0]) / 2 - bb[0], cy - (bb[3] - bb[1]) / 2 - bb[1]), txt, font=fn, fill=FG)
             ctext = "3秒で考えてみて"
             d.text(((W - d.textlength(ctext, font=font(REG, 44))) / 2, 1580), ctext, font=font(REG, 44), fill=SUB)
+        # ① コメントのお願い：選択肢が出てから正解が出るまで
+        if CTA and qtr >= 0.8 and now < ans_t:
+            p = ease((qtr - 0.8) / 0.3); ft = font(BOLD, 50)
+            ct = "答えはA？B？コメントで教えてね"
+            d.text(((W - d.textlength(ct, font=ft)) / 2 + (1 - p) * 200, 1222), ct, font=ft,
+                   fill=tuple(int(c * p + b * (1 - p)) for c, b in zip(ACC, BG)))
         if s["type"] == "reveal":
-            y = 1300
+            y = 1330 if CTA else 1300
             for i, (txt, strong) in enumerate(s["lines"]):
                 ff = fit(d, txt, BOLD, 80) if strong else fit(d, txt, REG, 60)
                 slide_text(d, im, txt, ff, ACC if strong else FG, y, tr, 0.15 + 0.14 * i); y += 115 if strong else 88
@@ -165,6 +175,15 @@ def frame(v, e, now, T):
             ny = 1480
             for ln in s["note"].split("\n"):
                 ft = fit(d, ln, REG, 34, 960); d.text(((W - d.textlength(ln, font=ft)) / 2, ny), ln, font=ft, fill=SUB); ny += 52
+    # ② フォローの案内：正解が出たあと最後まで（画面下はアプリの表示に隠れるので、選択肢のすぐ下に置く）
+    if CTA and e.get("ans_t") is not None and now >= e["ans_t"]:
+        p = ease((now - e["ans_t"] - 0.3) / 0.35)
+        if p > 0:
+            ct = "毎日12時・19時に出題！フォローしてね"; ft = fit(d, ct, BOLD, 46, 800)
+            y0 = 1222 if s["type"] in ("quiz", "reveal") else 1250
+            off = (1 - p) * 120
+            d.rounded_rectangle((110, y0 + off, W - 110, y0 + 84 + off), 42, fill=tuple(int(c * p + b * (1 - p)) for c, b in zip(ACC, BG)))
+            d.text(((W - d.textlength(ct, font=ft)) / 2, y0 + 12 + off), ct, font=ft, fill=BG)
     # クレジットと残り時間バー
     ft = font(REG, 32); cr = "VOICEVOX:" + VOICE
     d.text(((W - d.textlength(cr, font=ft)) / 2, 1760), cr, font=ft, fill=SUB)

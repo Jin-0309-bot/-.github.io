@@ -9,3 +9,6 @@ dessert dessert_001_purin 2026-11-30 02:12 https://www.instagram.com/p/DgVVmXsDV
 pasta pasta_002_peperoncino 2026-12-01 17:31 https://www.instagram.com/p/DgZjmH3ksDd/
 soup soup_002_tonjiru 2026-12-01 17:31 https://www.instagram.com/p/DgZjpNHErLH/
 setsuyaku setsuyaku_002_moyashi_namul 2026-12-01 17:32 https://www.instagram.com/p/DgZjtOTEhF2/
+side side_002_kinpira 2026-12-02 17:31 https://www.instagram.com/p/DgcIZq4ktSA/
+don don_002_gyudon 2026-12-02 17:32 https://www.instagram.com/p/DgcIeQ1Evss/
+zakki zakki_002_nabe_koge 2026-12-02 17:33 https://www.instagram.com/p/DgcIkRAklYQ/

@@ -48,4 +48,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add posted.txt insights.md
           git commit -m "投稿記録を更新" || exit 0
-          git push origin reels-videos
+          # ほかの更新（動画の差し替えなど）と重なって push が断られたら、取り込んでからやり直す
+          for i in 1 2 3 4 5; do
+            git pull --rebase origin reels-videos && git push origin HEAD:reels-videos && exit 0
+            sleep $((i * 10))
+          done
+          exit 1

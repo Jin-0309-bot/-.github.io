@@ -12,3 +12,5 @@ setsuyaku setsuyaku_002_moyashi_namul 2026-12-01 17:32 https://www.instagram.com
 side side_002_kinpira 2026-12-02 17:31 https://www.instagram.com/p/DgcIZq4ktSA/
 don don_002_gyudon 2026-12-02 17:32 https://www.instagram.com/p/DgcIeQ1Evss/
 zakki zakki_002_nabe_koge 2026-12-02 17:33 https://www.instagram.com/p/DgcIkRAklYQ/
+main main_002_teriyaki 2026-12-03 17:31 https://www.instagram.com/p/DgetLKQjWJg/
+dessert dessert_002_yakiringo 2026-12-03 17:31 https://www.instagram.com/p/DgetOq3DfPf/

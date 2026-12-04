@@ -1,0 +1,24 @@
+{
+  "name": "事務の道具箱",
+  "short_name": "事務の道具箱",
+  "description": "計算・伝言・締め切り・経費・勤怠をまとめた事務のためのアプリ",
+  "lang": "ja",
+  "id": "./",
+  "start_url": "./#/home",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f3f5f9",
+  "theme_color": "#1f4f8f",
+  "categories": ["business", "productivity", "finance"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "伝言を書く", "url": "./#/memo/new" },
+    { "name": "経費を記録", "url": "./#/exp/new" },
+    { "name": "消費税の計算", "url": "./#/tools/tax" }
+  ]
+}

@@ -14,3 +14,6 @@ don don_002_gyudon 2026-12-02 17:32 https://www.instagram.com/p/DgcIeQ1Evss/
 zakki zakki_002_nabe_koge 2026-12-02 17:33 https://www.instagram.com/p/DgcIkRAklYQ/
 main main_002_teriyaki 2026-12-03 17:31 https://www.instagram.com/p/DgetLKQjWJg/
 dessert dessert_002_yakiringo 2026-12-03 17:31 https://www.instagram.com/p/DgetOq3DfPf/
+pasta pasta_003_meatsauce 2026-12-04 17:31 https://www.instagram.com/p/DghR-LvDTcl/
+soup soup_003_minestrone 2026-12-04 17:31 https://www.instagram.com/p/DghSB-cjUgV/
+setsuyaku setsuyaku_003_curry_udon 2026-12-04 17:32 https://www.instagram.com/p/DghSFCyjTsn/

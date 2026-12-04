@@ -1,9 +1,9 @@
 // オフラインでも開けるように、アプリの部品を端末に保存しておく。
 // 中身を更新したら VERSION を上げる。
-const VERSION = 'jimu-v1';
+const VERSION = 'jimu-v1.1';
 const FILES = [
   './', './index.html', './manifest.webmanifest',
-  './css/style.css', './js/app.js', './js/jp.js', './js/store.js',
+  './css/style.css', './js/app.js', './js/jp.js', './js/store.js', './js/ui.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
 ];
 self.addEventListener('install', e => {

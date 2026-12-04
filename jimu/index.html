@@ -54,7 +54,11 @@
   <a href="#/exp" data-tab="exp"><svg class="ic"><use href="#i-yen"/></svg>経費</a>
 </nav>
 
-<div id="toast" role="status" aria-live="polite"></div>
+<div id="toast" role="status" aria-live="polite" popover="manual"></div>
+<dialog id="sheet" class="sheet" aria-labelledby="sheet-title">
+  <div id="sheet-head" class="sheet-head"><i class="grab" aria-hidden="true"></i><h2 id="sheet-title"></h2><button type="button" id="sheet-close" class="sheet-x" aria-label="閉じる">×</button></div>
+  <div id="sheet-body" class="sheet-body"></div>
+</dialog>
 <dialog id="confirm"><form method="dialog" class="form">
   <p id="confirm-msg"></p>
   <div class="actions"><button value="cancel" class="btn ghost">やめる</button><button value="ok" id="confirm-ok" class="btn danger">削除する</button></div>

@@ -37,7 +37,10 @@ function sample() {
     { id: 'p1', name: '東海リサイクルセンター', pref: '愛知', addr: '名古屋市港区', tel: '052-000-1000', memo: '受け入れ 8:30〜16:30' },
     { id: 'p2', name: '西濃環境プラント', pref: '岐阜', addr: '大垣市', tel: '0584-00-2000', memo: '' },
   ];
-  const d = { company: 'ハーヴェスト', owner: 'st_admin', settings: structuredClone(SETTINGS), staff, vehicles, clients, plants, jobs: [], alc: [], attend: {}, runs: {} };
+  const geo = { c1: [35.166, 136.907], c2: [35.1683, 136.9372], c3: [35.3032, 136.8013], c4: [35.4093, 136.7566], c5: [35.3627, 136.6209], c6: [34.9663, 136.6219], c7: [35.0657, 136.6866], p1: [35.1082, 136.8848], p2: [35.3594, 136.6129] };
+  for (const x of [...clients, ...plants]) { const g = geo[x.id]; if (g) Object.assign(x, { lat: g[0], lng: g[1], geoKey: `${x.pref}|${x.addr}` }); }
+  const settings = { ...structuredClone(SETTINGS), base: { addr: '愛知県名古屋市中区丸の内1丁目', lat: 35.1785, lng: 136.8995 } };
+  const d = { company: 'ハーヴェスト', owner: 'st_admin', settings, staff, vehicles, clients, plants, jobs: [], alc: [], attend: {}, runs: {} };
 
   // 決まった並びの「でたらめ」（毎回同じサンプルになるように）
   let seed = 7;
@@ -122,7 +125,7 @@ export function setAttend(staff, date, rec) {
   if (rec) a[date] = rec; else delete a[date];
   save();
 }
-export function setRun(date, staff, run) { data.runs[`${date}_${staff}`] = run; save(); }
+export function setRun(date, staff, run) { data.runs[`${date}_${staff}`] = { ...(data.runs[`${date}_${staff}`] || {}), ...run }; save(); }
 export function setCompany({ name, settings }) { if (name != null) data.company = name; if (settings) data.settings = settings; save(); }
 export function updateMember(id, patch) { const s = data.staff.find(x => x.id === id); if (s) Object.assign(s, patch); save(); }
 export function removeMember(id) { data.staff = data.staff.filter(x => x.id !== id); save(); }

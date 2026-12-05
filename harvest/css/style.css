@@ -380,3 +380,10 @@ pre.code { margin: 0; padding: 12px 14px; background: var(--group); border-radiu
 input[readonly] { color: var(--muted) !important; }
 .demo-bar { display: block; margin: 12px 0 0; padding: 10px 14px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 12%, var(--group)); color: var(--text); font-size: 13px; line-height: 1.5; }
 .demo-bar span { color: var(--accent); margin-left: 4px; white-space: nowrap; }
+
+/* ルート */
+.stop .no { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--fill); color: var(--text); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stop.done .no { background: var(--accent); color: #fff; }
+.stop.done .t { color: var(--muted); }
+.chkrow { cursor: pointer; }
+.chkrow input[type=checkbox] { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }

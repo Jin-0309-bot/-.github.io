@@ -1,6 +1,6 @@
 // オフラインでも開けるように、アプリの部品を端末に保存しておく。
 // 中身を更新したら VERSION を上げる。
-const VERSION = 'harvest-v0.2.1';
+const VERSION = 'harvest-v0.3';
 const FILES = [
   './', './index.html', './manifest.webmanifest',
   './css/style.css', './js/app.js', './js/jp.js', './js/store.js', './js/ui.js', './js/fb.js', './js/firebase-config.js', './firestore.rules',

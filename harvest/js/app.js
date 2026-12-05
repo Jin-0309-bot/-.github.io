@@ -7,8 +7,8 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const view = $('#view');
-const VERSION = '0.2';
-const APP = 'ハーヴェスト日報';
+const VERSION = '0.2.1';
+const APP = S.DEMO ? 'ハーヴェスト日報 デモ' : 'ハーヴェスト日報';
 
 // =========================================================
 // 共通
@@ -230,11 +230,14 @@ const authForm = (id, rows, btn, foot = '') => `
   <form id="${id}"><div class="group">${rows}</div>
   <p class="foot err" id="${id}-err" hidden></p>
   <div class="pad"><button class="btn wide">${btn}</button></div></form>${foot}`;
-async function submitWith(f, fn) {
-  const b = $('button.btn', f), err = $('.err', f);
-  b.disabled = true; err.hidden = true;
-  try { await fn(); } catch (e) { err.textContent = e.message; err.hidden = false; } finally { b.disabled = false; }
+/** 送信中は「…中」と出し、つながらないときは知らせる */
+async function busy(f, b, fn) {
+  const err = $('.err', f), label = b.textContent;
+  b.disabled = true; b.textContent = '処理中…'; err.hidden = true;
+  const slow = setTimeout(() => { err.textContent = 'Firebase から返事がありません。電波と、Firebase の「Firestore Database」が作成済みかを確かめてください。'; err.hidden = false; }, 12000);
+  try { await fn(); } catch (e) { err.textContent = e.message; err.hidden = false; } finally { clearTimeout(slow); b.disabled = false; b.textContent = label; }
 }
+const submitWith = (f, fn) => busy(f, $('button.btn', f), fn);
 route(/^\/login$/, () => {
   setHeader(APP); setTab('');
   view.innerHTML = `
@@ -290,12 +293,7 @@ route(/^\/join$/, () => {
       </div><p class="foot err" hidden></p></form>`,
     });
     const cf = $('#cf', body);
-    cf.onsubmit = async e => {
-      e.preventDefault();
-      const err = $('.err', cf);
-      try { await S.createCompany(cf.company.value.trim(), cf.name.value.trim()); U.closeSheet(true); }
-      catch (x) { err.textContent = x.message; err.hidden = false; }
-    };
+    cf.onsubmit = e => { e.preventDefault(); busy(cf, $('#sheet-save'), () => S.createCompany(cf.company.value.trim(), cf.name.value.trim()).then(() => U.closeSheet(true))); };
   };
 });
 route(/^\/logout$/, async () => {
@@ -462,6 +460,7 @@ route(/^\/home$/, () => {
       <div class="d">${dateLong(t)}</div>
       <div class="w">${esc(me.name)}さん${hol ? `　<span class="hol">${esc(hol)}</span>` : ''}</div>
     </div>
+    ${S.DEMO ? `<a class="demo-bar" href="#/settings">デモ版：${S.isAdmin() ? '管理者' : 'ドライバー'}として使っています。記録はこのスマホの中だけに保存されます。<span>切り替え</span></a>` : ''}
 
     <div class="sh">出退勤</div>
     <form class="group" id="att">
@@ -1014,6 +1013,9 @@ route(/^\/settings$/, () => {
   const d = D(), st = d.settings, admin = S.isAdmin();
   view.innerHTML = `
     <div class="sh">あなた</div>
+    ${S.DEMO ? `<div class="group">${field('デモで使う人', `<select id="demo-me">${D().staff.map(x => `<option value="${x.id}" ${x.id === S.meId() ? 'selected' : ''}>${esc(x.name)}（${x.role === 'admin' ? '管理者' : 'ドライバー'}）</option>`).join('')}</select>`)}</div>
+    <p class="foot">管理者とドライバーを切り替えて、それぞれの画面を試せます。</p>
+    <div class="sh"></div>` : ''}
     <div class="group">
       <a class="r nav" href="#/master/staff/${S.meId()}"><div class="main">名前</div><span class="v">${esc(S.me()?.name)}</span></a>
       <div class="r"><span class="main">メール</span><span class="v">${esc(S.email())}</span></div>
@@ -1031,7 +1033,7 @@ route(/^\/settings$/, () => {
     ${admin ? `<div class="sh">管理者</div>
     <div class="group">
       <a class="r nav" href="#/master/staff/new"><div class="main">従業員を招待する</div></a>
-      <a class="r nav" href="#/rules"><div class="main">Firebase のルール</div></a>
+      ${S.DEMO ? '' : '<a class="r nav" href="#/rules"><div class="main">Firebase のルール</div></a>'}
       ${actBtn('exp', 'すべての記録を書き出す（バックアップ）')}
     </div>` : ''}
     ${S.hasTrial() ? `<div class="sh">試用版の記録</div>
@@ -1043,8 +1045,17 @@ route(/^\/settings$/, () => {
       : 'ブラウザのメニューから「ホーム画面に追加」または「アプリをインストール」を選ぶと、アプリとして使えます。'}</p>
       ${deferredInstall ? '<button type="button" class="btn" id="install">インストール</button>' : ''}</div>`}
     <div class="sh"></div>
-    <div class="group"><a class="r act danger" href="#/logout">ログアウト</a></div>
-    <p class="foot">${APP}　バージョン ${VERSION}<br>記録は会社のみんなで共有され、電波がないときもスマホに一時保存されます。</p>`;
+    ${S.DEMO ? `<div class="group">${actBtn('demo-reset', 'デモを最初に戻す', true)}</div>
+    <p class="foot">${APP}　バージョン ${VERSION}<br>デモ版です。入れた記録はこのスマホの中だけに保存され、本番のデータには入りません。</p>`
+    : `<div class="group"><a class="r act danger" href="#/logout">ログアウト</a></div>
+    <p class="foot">${APP}　バージョン ${VERSION}<br>記録は会社のみんなで共有され、電波がないときもスマホに一時保存されます。</p>`}`;
+  const dm = $('#demo-me');
+  if (dm) dm.onchange = () => { S.setMe(dm.value); toast(`${S.me().name}さんにしました`); go('/home'); };
+  const dr = $('#demo-reset');
+  if (dr) dr.onclick = async () => {
+    if (!await confirmBox('デモの記録をすべて消して、最初の状態に戻しますか？', '戻す')) return;
+    await S.resetDemo(); toast('最初の状態に戻しました'); go('/home'); render();
+  };
   const sf = $('#sf');
   if (admin) sf.addEventListener('change', () => {
     const fd = Object.fromEntries(new FormData(sf));

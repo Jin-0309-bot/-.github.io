@@ -7,7 +7,7 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const view = $('#view');
-const VERSION = '0.2';
+const VERSION = '0.2.1';
 const APP = 'ハーヴェスト日報';
 
 // =========================================================
@@ -230,11 +230,14 @@ const authForm = (id, rows, btn, foot = '') => `
   <form id="${id}"><div class="group">${rows}</div>
   <p class="foot err" id="${id}-err" hidden></p>
   <div class="pad"><button class="btn wide">${btn}</button></div></form>${foot}`;
-async function submitWith(f, fn) {
-  const b = $('button.btn', f), err = $('.err', f);
-  b.disabled = true; err.hidden = true;
-  try { await fn(); } catch (e) { err.textContent = e.message; err.hidden = false; } finally { b.disabled = false; }
+/** 送信中は「…中」と出し、つながらないときは知らせる */
+async function busy(f, b, fn) {
+  const err = $('.err', f), label = b.textContent;
+  b.disabled = true; b.textContent = '処理中…'; err.hidden = true;
+  const slow = setTimeout(() => { err.textContent = 'Firebase から返事がありません。電波と、Firebase の「Firestore Database」が作成済みかを確かめてください。'; err.hidden = false; }, 12000);
+  try { await fn(); } catch (e) { err.textContent = e.message; err.hidden = false; } finally { clearTimeout(slow); b.disabled = false; b.textContent = label; }
 }
+const submitWith = (f, fn) => busy(f, $('button.btn', f), fn);
 route(/^\/login$/, () => {
   setHeader(APP); setTab('');
   view.innerHTML = `
@@ -290,12 +293,7 @@ route(/^\/join$/, () => {
       </div><p class="foot err" hidden></p></form>`,
     });
     const cf = $('#cf', body);
-    cf.onsubmit = async e => {
-      e.preventDefault();
-      const err = $('.err', cf);
-      try { await S.createCompany(cf.company.value.trim(), cf.name.value.trim()); U.closeSheet(true); }
-      catch (x) { err.textContent = x.message; err.hidden = false; }
-    };
+    cf.onsubmit = e => { e.preventDefault(); busy(cf, $('#sheet-save'), () => S.createCompany(cf.company.value.trim(), cf.name.value.trim()).then(() => U.closeSheet(true))); };
   };
 });
 route(/^\/logout$/, async () => {

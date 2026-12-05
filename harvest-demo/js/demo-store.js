@@ -14,6 +14,11 @@ const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())
 const hhmm = m => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
 
 // ---------- サンプルデータ（すべて架空） ----------
+// 処分先（あとから追加した分。三重・三河にも1つずつ）
+const EXTRA_PLANTS = [
+  { id: 'p3', name: '三重クリーンプラント', pref: '三重', addr: '津市雲出', tel: '059-000-3000', memo: '受け入れ 9:00〜16:00', lat: 34.6623, lng: 136.5216 },
+  { id: 'p4', name: '三河エコセンター', pref: '愛知', addr: '岡崎市上地', tel: '0564-00-4000', memo: '土曜は午前のみ', lat: 34.9283, lng: 137.1550 },
+];
 function sample() {
   const staff = [
     { id: 'st_admin', name: '山田 太郎', role: 'admin', email: 'yamada@example.com' },
@@ -36,11 +41,13 @@ function sample() {
   const plants = [
     { id: 'p1', name: '東海リサイクルセンター', pref: '愛知', addr: '名古屋市港区', tel: '052-000-1000', memo: '受け入れ 8:30〜16:30' },
     { id: 'p2', name: '西濃環境プラント', pref: '岐阜', addr: '大垣市', tel: '0584-00-2000', memo: '' },
+    ...EXTRA_PLANTS.map(x => ({ ...x })),
   ];
   const geo = { c1: [35.166, 136.907], c2: [35.1683, 136.9372], c3: [35.3032, 136.8013], c4: [35.4093, 136.7566], c5: [35.3627, 136.6209], c6: [34.9663, 136.6219], c7: [35.0657, 136.6866], p1: [35.1082, 136.8848], p2: [35.3594, 136.6129] };
+  for (const x of plants) if (x.lat) x.geoKey = `${x.pref}|${x.addr}`;
   for (const x of [...clients, ...plants]) { const g = geo[x.id]; if (g) Object.assign(x, { lat: g[0], lng: g[1], geoKey: `${x.pref}|${x.addr}` }); }
   const settings = { ...structuredClone(SETTINGS), base: { addr: '愛知県名古屋市中区丸の内1丁目', lat: 35.1785, lng: 136.8995 } };
-  const d = { company: 'ハーヴェスト', owner: 'st_admin', settings, staff, vehicles, clients, plants, jobs: [], alc: [], attend: {}, runs: {} };
+  const d = { v: 2, company: 'ハーヴェスト', owner: 'st_admin', settings, staff, vehicles, clients, plants, jobs: [], alc: [], attend: {}, runs: {} };
 
   // 決まった並びの「でたらめ」（毎回同じサンプルになるように）
   let seed = 7;
@@ -85,7 +92,15 @@ function sample() {
 
 // ---------- 読み書き ----------
 function load() {
-  try { const raw = localStorage.getItem(KEY); if (raw) return JSON.parse(raw); } catch { /* 壊れていたら作り直す */ }
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const d = JSON.parse(raw);
+      // 前のデモのデータには、あとから足した処分先を加える
+      if (!d.v) { for (const x of EXTRA_PLANTS) if (!d.plants.some(p => p.id === x.id)) d.plants.push({ ...x, geoKey: `${x.pref}|${x.addr}` }); d.v = 2; localStorage.setItem(KEY, JSON.stringify(d)); }
+      return d;
+    }
+  } catch { /* 壊れていたら作り直す */ }
   const d = sample();
   localStorage.setItem(KEY, JSON.stringify(d));
   return d;

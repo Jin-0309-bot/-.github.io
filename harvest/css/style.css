@@ -378,3 +378,5 @@ pre.code { margin: 0; padding: 12px 14px; background: var(--group); border-radiu
 .note ol { margin: 4px 0 0; padding-left: 1.3em; font-size: 14px; }
 .note ol li + li { margin-top: 4px; }
 input[readonly] { color: var(--muted) !important; }
+.demo-bar { display: block; margin: 12px 0 0; padding: 10px 14px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 12%, var(--group)); color: var(--text); font-size: 13px; line-height: 1.5; }
+.demo-bar span { color: var(--accent); margin-left: 4px; white-space: nowrap; }

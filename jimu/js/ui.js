@@ -248,4 +248,84 @@ export function rank(records, keyFn, timeFn) {
   };
 }
 
+// =========================================================
+// 時刻のドラム（スクロールで選ぶ）
+// 行：<div class="f tp" data-tp="in"><input type="hidden" name="in"><button class="tp-btn"></button></div>
+// =========================================================
+const ITEM = 36;
+const p2 = n => String(n).padStart(2, '0');
+const nowHM = () => { const d = new Date(); return `${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+function setTimeValue(row, v) {
+  const inp = row.querySelector('input');
+  const btn = row.querySelector('.tp-btn');
+  inp.value = v;
+  btn.textContent = v ? v.replace(/^0(\d)/, '$1') : '--:--';
+  btn.classList.toggle('empty', !v);
+  inp.dispatchEvent(new Event('input', { bubbles: true }));
+}
+function syncWheel(w, v) {
+  const [h, m] = (v || '00:00').split(':').map(Number);
+  w.querySelector('.h').scrollTop = h * ITEM;
+  w.querySelector('.m').scrollTop = m * ITEM;
+  markSel(w);
+}
+function markSel(w) {
+  for (const c of w.querySelectorAll('.wcol')) {
+    const i = Math.round(c.scrollTop / ITEM);
+    [...c.children].forEach((el, k) => el.classList.toggle('sel', k === i));
+  }
+}
+function closeWheels(root) {
+  root.querySelectorAll('.wheel').forEach(x => { x.previousElementSibling?.classList.remove('tp-open'); x.remove(); });
+}
+/** 時刻を入れる（ドラムが開いていればドラムも合わせる） */
+export function setTime(root, name, v) {
+  const row = root.querySelector(`[data-tp="${name}"]`);
+  if (!row) return;
+  setTimeValue(row, v);
+  const w = row.nextElementSibling;
+  if (w && w.classList.contains('wheel')) syncWheel(w, v);
+}
+function openWheel(root, row) {
+  const w = document.createElement('div');
+  w.className = 'wheel';
+  const col = (n, cls, label) => `<div class="wcol ${cls}" role="listbox" aria-label="${label}">${Array.from({ length: n }, (_, i) => `<div class="wi" data-i="${i}">${cls === 'h' ? i : p2(i)}</div>`).join('')}</div>`;
+  w.innerHTML = `<div class="wcols">${col(24, 'h', '時')}<span class="wsep">:</span>${col(60, 'm', '分')}</div>
+    <div class="wfoot"><button type="button" class="wclear">時刻を消す</button><button type="button" class="wdone">完了</button></div>`;
+  row.after(w);
+  row.classList.add('tp-open');
+  if (!row.querySelector('input').value) setTimeValue(row, nowHM()); // 空なら今の時刻から始める
+  syncWheel(w, row.querySelector('input').value);
+  let timer;
+  w.querySelectorAll('.wcol').forEach(c => {
+    c.addEventListener('scroll', () => {
+      markSel(w);
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const h = Math.min(23, Math.round(w.querySelector('.h').scrollTop / ITEM));
+        const m = Math.min(59, Math.round(w.querySelector('.m').scrollTop / ITEM));
+        const v = `${p2(h)}:${p2(m)}`;
+        if (v !== row.querySelector('input').value) setTimeValue(row, v);
+      }, 120);
+    }, { passive: true });
+    // 数字をタップしてもそこへ回る
+    c.addEventListener('click', e => {
+      const it = e.target.closest('.wi');
+      if (it) c.scrollTo({ top: Number(it.dataset.i) * ITEM, behavior: 'smooth' });
+    });
+  });
+  w.querySelector('.wdone').onclick = () => closeWheels(root);
+  w.querySelector('.wclear').onclick = () => { setTimeValue(row, ''); closeWheels(root); };
+}
+export function enableTimePickers(root) {
+  root.querySelectorAll('[data-tp]').forEach(row => {
+    row.querySelector('.tp-btn').onclick = () => {
+      const isOpen = row.classList.contains('tp-open');
+      closeWheels(root);
+      if (!isOpen) openWheel(root, row);
+    };
+  });
+  root.querySelectorAll('[data-now]').forEach(b => b.onclick = () => setTime(root, b.dataset.now, nowHM()));
+}
+
 setupSheet();

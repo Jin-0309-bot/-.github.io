@@ -7,7 +7,7 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const view = $('#view');
-const VERSION = '1.3';
+const VERSION = '1.5';
 
 // ---------- 共通 ----------
 function confirmBox(msg, ok = '削除') {
@@ -137,7 +137,7 @@ route(/^\/home$/, () => {
   const monthTotal = d.expenses.filter(e => e.date.startsWith(ym)).reduce((s, e) => s + e.amount, 0);
 
   const attStatus = r => {
-    if (!r.in && !r.out) return '未記録';
+    if (!segsOf(r).length) return '未記録';
     const w = workOf(r);
     return w != null ? `記録済み・実働 ${fmtMin(w)}` : '記録済み';
   };
@@ -151,9 +151,7 @@ route(/^\/home$/, () => {
     <div class="sh">勤怠</div>
     <form class="group" id="att">
       ${field('日付', `<input type="date" name="day" value="${day}" required>`)}
-      <div class="f"><span>出勤</span><input type="time" name="in" value="${esc(rec.in || '')}" aria-label="出勤時刻"><button type="button" class="btn sub sm" data-now="in">現在時刻を入力</button></div>
-      <div class="f"><span>退勤</span><input type="time" name="out" value="${esc(rec.out || '')}" aria-label="退勤時刻"><button type="button" class="btn sub sm" data-now="out">現在時刻を入力</button></div>
-      ${field('休憩', `<input name="brk" inputmode="numeric" value="${esc(rec.brk ?? d.settings.brkDefault)}">`, '分')}
+      ${attEditor(rec, d.settings.brkDefault)}
       <div class="r"><span class="main s" id="att-st">${attStatus(rec)}</span><button class="btn" id="att-save" disabled>記録する</button></div>
     </form>
     <div class="group" style="margin-top:8px"><a class="r nav" href="#/attend"><div class="main">今月の記録</div></a></div>
@@ -174,16 +172,17 @@ route(/^\/home$/, () => {
   const af = $('#att');
   const st = $('#att-st'), sv = $('#att-save');
   const dirty = () => { sv.disabled = false; st.textContent = '未保存の変更があります'; st.classList.add('warn-t'); };
-  ['in', 'out', 'brk'].forEach(n => af[n].addEventListener('input', dirty));
-  $$('[data-now]', af).forEach(b => b.onclick = () => { af[b.dataset.now].value = nowHM(); dirty(); });
+  bindAttEditor(af, { now: true, onChange: dirty });
   af.day.addEventListener('change', () => { if (af.day.value) { homeDay = af.day.value; render(); } });
-  af.onsubmit = e => {
+  af.onsubmit = async e => {
     e.preventDefault();
     const key = af.day.value;
     if (!key) return;
+    const segs = await readAtt(af);
+    if (!segs) return;
     const old = d.attend[key] || {};
-    if (!af.in.value && !af.out.value && !old.note) delete d.attend[key];
-    else d.attend[key] = { ...old, in: af.in.value, out: af.out.value, brk: Number(num(af.brk.value)) || 0 };
+    if (!segs.length && !old.note) delete d.attend[key];
+    else d.attend[key] = { segs, brk: Number(num(af.brk.value)) || 0, note: old.note || '' };
     S.save();
     toast(`${md(key)}の勤怠を記録しました`);
     homeDay = null;
@@ -225,6 +224,7 @@ view.addEventListener('click', e => {
   if (c) copy(c.dataset.copy);
 });
 const field = (label, input, unit = '') => `<label class="f"><span>${label}</span>${input}${unit ? `<span class="unit">${unit}</span>` : ''}</label>`;
+const timeRow = (label, name, v, now = true) => `<div class="f tp" data-tp="${name}"><span>${label}</span><input type="hidden" name="${name}" value="${esc(v || '')}"><button type="button" class="tp-btn ${v ? '' : 'empty'}" aria-label="${label}の時刻">${v ? hm(v) : '--:--'}</button>${now ? `<button type="button" class="btn sub sm" data-now="${name}">現在時刻を入力</button>` : ''}</div>`;
 const segRow = (label, html) => `<div class="segrow">${label ? `<small>${label}</small>` : ''}${html}</div>`;
 
 route(/^\/tools\/tax$/, () => {
@@ -867,11 +867,125 @@ route(/^\/exp\/(new|[\w]+)$/, id => {
 // 勤怠
 // =========================================================
 let attMonth = ymKey(new Date());
+/** 1日の勤務（何回でも）。昔の {in, out} 形式も読む */
+function segsOf(r) {
+  if (!r) return [];
+  if (Array.isArray(r.segs)) return r.segs;
+  return r.in || r.out ? [{ in: r.in || '', out: r.out || '' }] : [];
+}
+// 時間軸の位置（分）。4時より前に始まる勤務は「翌日の深夜」とみなす
+const LATE = 4 * 60;
+function spanOf(sg) {
+  if (!sg.in) return null;
+  let a = toMin(sg.in);
+  if (a < LATE) a += 1440;
+  if (!sg.out) return { a, b: null };
+  let dur = toMin(sg.out) - toMin(sg.in);
+  if (dur < 0) dur += 1440; // 日をまたいだ場合
+  return { a, b: a + dur };
+}
+const spansOf = segs => segs.map(spanOf).filter(Boolean).sort((p, q) => p.a - q.a);
+/** 実働・休憩（あいだの時間＋ほかの休憩） */
+function calcDay(segs, brk) {
+  const sp = spansOf(segs).filter(x => x.b != null);
+  if (!sp.length) return null;
+  let work = 0, gap = 0;
+  sp.forEach((x, i) => { work += x.b - x.a; if (i) gap += Math.max(0, x.a - sp[i - 1].b); });
+  const extra = Number(brk) || 0;
+  return { work: Math.max(0, work - extra), brk: gap + extra };
+}
 function workOf(r) {
-  if (!r || !r.in || !r.out) return null;
-  let w = toMin(r.out) - toMin(r.in);
-  if (w < 0) w += 24 * 60; // 日をまたいだ場合
-  return Math.max(0, w - (Number(r.brk) || 0));
+  if (!r) return null;
+  const c = calcDay(segsOf(r), r.brk);
+  return c ? c.work : null;
+}
+const rangeText = segs => segs.map(x => `${hm(x.in) || '--:--'}–${hm(x.out)}`);
+
+// ---- 帯グラフ（シフト表のような横棒） ----
+function axisOf(spans) {
+  let lo = 9 * 60, hi = 18 * 60;
+  for (const x of spans) { lo = Math.min(lo, x.a); hi = Math.max(hi, x.b ?? x.a + 30); }
+  return { lo: Math.floor(lo / 60) * 60, hi: Math.ceil(hi / 60) * 60 };
+}
+function barHTML(segs, ax) {
+  const W = ax.hi - ax.lo, pc = v => ((v - ax.lo) / W * 100).toFixed(2);
+  return `<div class="tl" style="--h:${W / 60}">${spansOf(segs).map(x => x.b == null
+    ? `<i class="open" style="left:${pc(x.a)}%"></i>`
+    : `<i style="left:${pc(x.a)}%;width:${((x.b - x.a) / W * 100).toFixed(2)}%"></i>`).join('')}</div>`;
+}
+function axisHTML(ax) {
+  const h = (ax.hi - ax.lo) / 60, step = h <= 8 ? 2 : h <= 15 ? 3 : 4;
+  let out = '';
+  for (let t = ax.lo; t <= ax.hi; t += step * 60) out += `<span style="left:${((t - ax.lo) / (ax.hi - ax.lo) * 100).toFixed(2)}%">${(t / 60) % 24}</span>`;
+  return `<div class="tl-ax">${out}</div>`;
+}
+
+// ---- 入力（出勤・退勤を何回でも） ----
+function segsHTML(segs, now) {
+  const many = segs.length > 1;
+  return segs.map((x, i) => `${many ? `<div class="r seghd"><span class="main">${i + 1}回目</span><button type="button" class="lnk" data-del="${i}">削除</button></div>` : ''}
+    ${timeRow('出勤', 'in' + i, x.in, now)}
+    ${timeRow('退勤', 'out' + i, x.out, now)}`).join('');
+}
+function attEditor(r, brkDefault) {
+  const segs = segsOf(r).map(x => ({ ...x }));
+  if (!segs.length) segs.push({ in: '', out: '' });
+  return `<div class="segs">${segsHTML(segs, false)}</div>
+    <button type="button" class="r act addseg" data-add>勤務を追加（休憩をはさむとき）</button>
+    <label class="f"><span data-brk-label>${segs.length > 1 ? 'ほかの休憩' : '休憩'}</span><input name="brk" inputmode="numeric" value="${esc(r && r.brk != null ? r.brk : (segs.length > 1 ? 0 : brkDefault))}"><span class="unit">分</span></label>
+    <div class="tlbox" data-tl hidden></div>`;
+}
+function readSegs(f) {
+  const out = [];
+  for (let i = 0; f.elements['in' + i]; i++) out.push({ in: f.elements['in' + i].value, out: f.elements['out' + i].value });
+  return out;
+}
+function bindAttEditor(f, { now, onChange }) {
+  const box = $('.segs', f), tl = $('[data-tl]', f);
+  let brkTouched = false;
+  const draw = segs => {
+    box.innerHTML = segsHTML(segs, now);
+    $('[data-brk-label]', f).textContent = segs.length > 1 ? 'ほかの休憩' : '休憩';
+    U.enableTimePickers(f);
+    $$('[data-del]', box).forEach(b => b.onclick = () => {
+      const cur = readSegs(f);
+      cur.splice(Number(b.dataset.del), 1);
+      draw(cur); preview(); onChange && onChange();
+    });
+  };
+  const preview = () => {
+    const segs = readSegs(f), c = calcDay(segs, f.brk.value);
+    tl.hidden = !spansOf(segs).length;
+    if (tl.hidden) return;
+    const ax = axisOf(spansOf(segs));
+    tl.innerHTML = `${axisHTML(ax)}${barHTML(segs, ax)}
+      <div class="tl-sum">${c ? `実働 <b>${fmtMin(c.work)}</b>　休憩 ${fmtMin(c.brk)}` : '退勤を入れると実働を計算します'}</div>`;
+  };
+  draw(readSegs(f));
+  if (!now) $$('[data-now]', f).forEach(b => b.remove());
+  $('[data-add]', f).onclick = () => {
+    const cur = readSegs(f);
+    cur.push({ in: '', out: '' });
+    if (!brkTouched && cur.length === 2) f.brk.value = 0; // あいだの時間が休憩になる
+    draw(cur); preview(); onChange && onChange();
+    const last = $$('[data-tp]', box).at(-2);
+    last && last.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+  f.addEventListener('input', e => {
+    if (e.target.name === 'brk') brkTouched = true;
+    if (e.target.name === 'day' || e.target.name === 'note') return onChange && onChange();
+    preview(); onChange && onChange();
+  });
+  preview();
+}
+/** フォームから勤務を読み、確認してから返す（やめたら null） */
+async function readAtt(f) {
+  const segs = readSegs(f).filter(x => x.in || x.out);
+  const night = segs.find(x => x.in && x.out && toMin(x.out) < toMin(x.in));
+  if (night && !await confirmBox(`退勤（${hm(night.out)}）が出勤（${hm(night.in)}）より前です。日をまたいだ勤務として記録しますか？`, '記録する')) return null;
+  const sp = spansOf(segs).filter(x => x.b != null);
+  if (sp.some((x, i) => i && x.a < sp[i - 1].b)) { toast('勤務の時間が重なっています'); return null; }
+  return segs.sort((p, q) => (spanOf(p)?.a ?? 9e9) - (spanOf(q)?.a ?? 9e9));
 }
 route(/^\/attend$/, () => {
   setHeader('勤怠', { back: '/home', backLabel: 'ホーム' }); setTab('home');
@@ -880,18 +994,21 @@ route(/^\/attend$/, () => {
   const [y, m] = attMonth.split('-').map(Number);
   const days = J.endOfMonth(y, m).getDate();
   let sumW = 0, sumO = 0, cnt = 0;
-  const rows = [];
+  const list = [];
   for (let i = 1; i <= days; i++) {
-    const dt = new Date(y, m - 1, i);
-    const key = J.ymd(dt);
-    const r = d.attend[key];
-    const w = workOf(r);
-    const ot = w != null ? Math.max(0, w - std) : null;
+    const dt = new Date(y, m - 1, i), key = J.ymd(dt), r = d.attend[key];
+    const segs = segsOf(r), w = workOf(r), ot = w != null ? Math.max(0, w - std) : 0;
     if (w != null) { sumW += w; sumO += ot; cnt++; }
-    rows.push(`<tr class="${J.isBusinessDay(dt) ? '' : 'off'} ${key === todayStr() ? 'now' : ''}" data-day="${key}">
-      <td>${i}<small>${J.WEEK[dt.getDay()]}</small></td><td>${hm(r?.in)}</td><td>${hm(r?.out)}</td>
-      <td>${r && r.in && r.out ? fmtMin(Number(r.brk) || 0) : ''}</td><td>${fmtMin(w)}</td><td>${ot ? fmtMin(ot) : ''}</td></tr>`);
+    list.push({ i, dt, key, r, segs, w, ot });
   }
+  const ax = axisOf(list.flatMap(x => spansOf(x.segs)));
+  const rows = list.map(({ i, dt, key, r, segs, w, ot }) => `
+    <button type="button" class="al-r ${J.isBusinessDay(dt) ? '' : 'off'} ${key === todayStr() ? 'now' : ''}" data-day="${key}">
+      <span class="al-d">${i}<small>${J.WEEK[dt.getDay()]}</small></span>
+      <span class="al-t">${segs.length ? rangeText(segs).join('<br>') : r?.note ? `<span class="al-n">${esc(r.note)}</span>` : ''}</span>
+      ${barHTML(segs, ax)}
+      <span class="al-w">${fmtMin(w)}${ot ? `<small>+${fmtMin(ot)}</small>` : ''}</span>
+    </button>`);
   view.innerHTML = `
     ${monthNav(attMonth)}
     <div class="sh"></div>
@@ -901,11 +1018,14 @@ route(/^\/attend$/, () => {
       <div><small>残業</small><b>${fmtMin(sumO) || '0:00'}</b></div>
     </div>
     <div class="sh"><span>日別</span><button type="button" id="csv">CSVで書き出す</button></div>
-    <div class="group clip"><table class="tbl att"><thead><tr><th>日</th><th>出勤</th><th>退勤</th><th>休憩</th><th>実働</th><th>残業</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>
-    <p class="foot">行をタップすると修正できます。残業は1日${d.settings.stdHours}時間を超えた分です。</p>`;
+    <div class="group clip attl">
+      <div class="al-h"><span>日</span><span>時刻</span>${axisHTML(ax)}<span>実働</span></div>
+      ${rows.join('')}
+    </div>
+    <p class="foot">行をタップすると修正できます。休憩をはさんで何回でも記録できます。実働の下の＋は残業（1日${d.settings.stdHours}時間を超えた分）です。</p>`;
   $$('[data-month]', view).forEach(b => b.onclick = () => { attMonth = b.dataset.month; render(); });
-  $$('tr[data-day]', view).forEach(tr => tr.onclick = () => {
-    const key = tr.dataset.day;
+  $$('.al-r', view).forEach(row => row.onclick = () => {
+    const key = row.dataset.day;
     const r = d.attend[key] || {};
     const dt = J.parseYmd(key);
     const body = U.openSheet({
@@ -913,41 +1033,43 @@ route(/^\/attend$/, () => {
       save: { label: '保存', form: 'af' },
       html: `<form id="af">
         <div class="group">
-          ${key === todayStr()
-            ? `<div class="f"><span>出勤</span><input type="time" name="in" value="${esc(r.in || '')}"><button type="button" class="btn sub sm" data-now="in">現在時刻を入力</button></div>
-          <div class="f"><span>退勤</span><input type="time" name="out" value="${esc(r.out || '')}"><button type="button" class="btn sub sm" data-now="out">現在時刻を入力</button></div>`
-            : `${field('出勤', `<input type="time" name="in" value="${esc(r.in || '')}">`)}
-          ${field('退勤', `<input type="time" name="out" value="${esc(r.out || '')}">`)}`}
           <div class="qd"><button type="button" data-t="09:00-18:00">9:00–18:00</button><button type="button" data-t="08:30-17:30">8:30–17:30</button><button type="button" data-t="10:00-19:00">10:00–19:00</button></div>
-          ${field('休憩', `<input name="brk" inputmode="numeric" value="${esc(r.brk ?? d.settings.brkDefault)}">`, '分')}
+          ${attEditor(r, d.settings.brkDefault)}
           ${field('メモ', `<input name="note" value="${esc(r.note || '')}" placeholder="有給、直行など">`)}
         </div>
       </form>
       ${d.attend[key] ? `<div class="sh"></div>${actGroup([actBtn('aclear', 'この日の記録を削除', true)])}` : ''}`,
     });
     const f = $('#af', body);
-    $$('[data-t]', body).forEach(b => b.onclick = () => { [f.in.value, f.out.value] = b.dataset.t.split('-'); });
-    $$('[data-now]', body).forEach(b => b.onclick = () => { f[b.dataset.now].value = nowHM(); });
+    bindAttEditor(f, { now: key === todayStr() });
+    $$('[data-t]', body).forEach(b => b.onclick = () => { const [a, z] = b.dataset.t.split('-'); U.setTime(f, 'in0', a); U.setTime(f, 'out0', z); });
     const ac = $('#aclear', body);
     if (ac) ac.onclick = () => {
       const old = d.attend[key];
       delete d.attend[key]; S.save(); U.closeSheet(); render();
       toast('削除しました', { label: '取り消す', fn: () => { d.attend[key] = old; S.save(); render(); } });
     };
-    f.onsubmit = e => {
+    f.onsubmit = async e => {
       e.preventDefault();
-      if (!f.in.value && !f.out.value && !f.note.value) delete d.attend[key];
-      else d.attend[key] = { in: f.in.value, out: f.out.value, brk: Number(num(f.brk.value)) || 0, note: f.note.value };
+      const segs = await readAtt(f);
+      if (!segs) return;
+      if (!segs.length && !f.note.value) delete d.attend[key];
+      else d.attend[key] = { segs, brk: Number(num(f.brk.value)) || 0, note: f.note.value };
       S.save(); U.closeSheet(); render();
     };
   });
   $('#csv').onclick = () => {
-    const out = [['日付', '曜日', '出勤', '退勤', '休憩(分)', '実働', '残業', 'メモ']];
-    for (let i = 1; i <= days; i++) {
-      const dt = new Date(y, m - 1, i), key = J.ymd(dt), r = d.attend[key] || {}, w = workOf(r);
-      out.push([key.replace(/-/g, '/'), J.WEEK[dt.getDay()] + (J.holidayName(dt) ? '・祝' : ''), r.in || '', r.out || '', r.in ? (r.brk ?? '') : '', fmtMin(w), w != null && w > std ? fmtMin(w - std) : '', r.note || '']);
+    const n = Math.max(1, ...list.map(x => x.segs.length));
+    const head = ['日付', '曜日'];
+    for (let k = 1; k <= n; k++) head.push(n > 1 ? `出勤${k}` : '出勤', n > 1 ? `退勤${k}` : '退勤');
+    const out = [[...head, '休憩', '実働', '残業', 'メモ']];
+    for (const { dt, key, r, segs, w, ot } of list) {
+      const times = [];
+      for (let k = 0; k < n; k++) times.push(segs[k]?.in || '', segs[k]?.out || '');
+      const c = calcDay(segs, r?.brk);
+      out.push([key.replace(/-/g, '/'), J.WEEK[dt.getDay()] + (J.holidayName(dt) ? '・祝' : ''), ...times, c ? fmtMin(c.brk) : '', fmtMin(w), ot ? fmtMin(ot) : '', r?.note || '']);
     }
-    out.push(['合計', '', '', '', '', fmtMin(sumW), fmtMin(sumO), `出勤${cnt}日`]);
+    out.push(['合計', '', ...Array(n * 2 + 1).fill(''), fmtMin(sumW), fmtMin(sumO), `出勤${cnt}日`]);
     downloadFile(`勤怠_${attMonth}.csv`, csvBlob(out));
   };
 });

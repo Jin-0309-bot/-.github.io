@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ハーヴェスト日報</title>
+<meta name="description" content="グリストラップ清掃・収集運搬の日報、出退勤、アルコールチェックの記録">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ハーヴェスト">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5L12 4l8 6.5V20h-5.5v-5.5h-5V20H4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-truck" viewBox="0 0 24 24"><path d="M3 6.5h10.5v9.5H3zM13.5 10h4l3 3.2V16h-7z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="7" cy="17.5" r="1.8" fill="var(--group,#fff)" stroke="currentColor" stroke-width="1.6"/><circle cx="17" cy="17.5" r="1.8" fill="var(--group,#fff)" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4.5 16.5a7.5 7.5 0 1 1 15 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M12 16.5l3.6-4.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="16.5" r="1.2" fill="currentColor"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 7h11M9 12h11M9 17h11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="5" cy="7" r="1.1" fill="currentColor"/><circle cx="5" cy="12" r="1.1" fill="currentColor"/><circle cx="5" cy="17" r="1.1" fill="currentColor"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+
+<header class="appbar">
+  <div class="hl"><button type="button" id="back" class="hbtn" hidden><span class="chev-l"></span><span id="back-label">戻る</span></button></div>
+  <h1 id="title">ハーヴェスト日報</h1>
+  <div class="hr" id="hact"></div>
+</header>
+
+<main id="view" tabindex="-1"></main>
+
+<nav id="tabs" aria-label="メニュー">
+  <a href="#/home" data-tab="home"><svg class="ic"><use href="#i-home"/></svg>今日</a>
+  <a href="#/day" data-tab="day"><svg class="ic"><use href="#i-truck"/></svg>日報</a>
+  <a href="#/alc" data-tab="alc"><svg class="ic"><use href="#i-gauge"/></svg>アルコール</a>
+  <a href="#/attend" data-tab="attend"><svg class="ic"><use href="#i-clock"/></svg>勤怠</a>
+  <a href="#/master" data-tab="master"><svg class="ic"><use href="#i-list"/></svg>名簿</a>
+</nav>
+
+<div id="toast" role="status" aria-live="polite" popover="manual"></div>
+<dialog id="confirm"><form method="dialog">
+  <p id="confirm-msg"></p>
+  <div class="dlg-btns"><button value="cancel">キャンセル</button><button value="ok" id="confirm-ok" class="danger">削除</button></div>
+</form></dialog>
+<dialog id="sheet" class="sheet" aria-labelledby="sheet-title">
+  <div id="sheet-head" class="sheet-head">
+    <i class="grab" aria-hidden="true"></i>
+    <button type="button" id="sheet-cancel" class="sh-btn">キャンセル</button>
+    <h2 id="sheet-title"></h2>
+    <button type="submit" id="sheet-save" class="sh-btn strong" hidden>保存</button>
+  </div>
+  <div id="sheet-body" class="sheet-body" tabindex="-1"></div>
+</dialog>
+
+<noscript><p style="padding:1em">このアプリを使うには JavaScript を有効にしてください。</p></noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

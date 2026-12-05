@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>事務の道具箱</title>
-<meta name="description" content="消費税・源泉徴収・営業日・和暦の計算、電話の伝言メモ、締め切り管理、経費と勤怠の記録。事務の仕事をまとめて助ける無料アプリ。データは端末の中だけに保存。">
-<meta name="theme-color" content="#1f4f8f" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0f1724" media="(prefers-color-scheme: dark)">
+<meta name="description" content="消費税・源泉徴収・営業日・和暦の計算、電話の伝言メモ、締め切り管理、経費と勤怠の記録。データは端末の中だけに保存。">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -20,28 +20,19 @@
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
-    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
-    <symbol id="i-calc" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
-    <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
-    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
-    <symbol id="i-yen" viewBox="0 0 24 24"><path d="M6 4l6 8 6-8M12 12v8M7 13h10M7 17h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
-    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
-    <symbol id="i-in" viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="i-out" viewBox="0 0 24 24"><path d="M16 17l5-5-5-5M21 12H9M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 21h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13.5" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
-    <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5L12 4l8 6.5V20h-5.5v-5.5h-5V20H4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-calc" viewBox="0 0 24 24"><rect x="5.5" y="3.5" width="13" height="17" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8.5 7.5h7M8.5 12h1.5M14 12h1.5M8.5 16h1.5M14 16h1.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-memo" viewBox="0 0 24 24"><path d="M5 5h14v11H9l-4 3.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8.5 12.2l2.4 2.4 4.6-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-yen" viewBox="0 0 24 24"><path d="M7 4.5l5 7 5-7M12 11.5V20M8 12.5h8M8 16h8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
   </defs>
 </svg>
 
 <header class="appbar">
-  <button type="button" id="back" class="hbtn" aria-label="もどる" hidden>‹</button>
+  <div class="hl"><button type="button" id="back" class="hbtn" hidden><span class="chev-l"></span><span id="back-label">戻る</span></button></div>
   <h1 id="title">事務の道具箱</h1>
-  <a href="#/settings" class="hbtn" aria-label="設定"><svg class="ic"><use href="#i-gear"/></svg></a>
+  <div class="hr" id="hact"></div>
 </header>
 
 <main id="view" tabindex="-1"></main>
@@ -49,20 +40,25 @@
 <nav id="tabs" aria-label="メニュー">
   <a href="#/home" data-tab="home"><svg class="ic"><use href="#i-home"/></svg>ホーム</a>
   <a href="#/tools" data-tab="tools"><svg class="ic"><use href="#i-calc"/></svg>計算</a>
-  <a href="#/memo" data-tab="memo"><svg class="ic"><use href="#i-phone"/></svg>伝言</a>
-  <a href="#/todo" data-tab="todo"><svg class="ic"><use href="#i-flag"/></svg>締め切り</a>
+  <a href="#/memo" data-tab="memo"><svg class="ic"><use href="#i-memo"/></svg>伝言</a>
+  <a href="#/todo" data-tab="todo"><svg class="ic"><use href="#i-check"/></svg>締め切り</a>
   <a href="#/exp" data-tab="exp"><svg class="ic"><use href="#i-yen"/></svg>経費</a>
 </nav>
 
 <div id="toast" role="status" aria-live="polite" popover="manual"></div>
-<dialog id="sheet" class="sheet" aria-labelledby="sheet-title">
-  <div id="sheet-head" class="sheet-head"><i class="grab" aria-hidden="true"></i><h2 id="sheet-title"></h2><button type="button" id="sheet-close" class="sheet-x" aria-label="閉じる">×</button></div>
-  <div id="sheet-body" class="sheet-body"></div>
-</dialog>
-<dialog id="confirm"><form method="dialog" class="form">
+<dialog id="confirm"><form method="dialog">
   <p id="confirm-msg"></p>
-  <div class="actions"><button value="cancel" class="btn ghost">やめる</button><button value="ok" id="confirm-ok" class="btn danger">削除する</button></div>
+  <div class="dlg-btns"><button value="cancel">キャンセル</button><button value="ok" id="confirm-ok" class="danger">削除</button></div>
 </form></dialog>
+<dialog id="sheet" class="sheet" aria-labelledby="sheet-title">
+  <div id="sheet-head" class="sheet-head">
+    <i class="grab" aria-hidden="true"></i>
+    <button type="button" id="sheet-cancel" class="sh-btn">キャンセル</button>
+    <h2 id="sheet-title"></h2>
+    <button type="submit" id="sheet-save" class="sh-btn strong" hidden>保存</button>
+  </div>
+  <div id="sheet-body" class="sheet-body" tabindex="-1"></div>
+</dialog>
 
 <noscript><p style="padding:1em">このアプリを使うには JavaScript を有効にしてください。</p></noscript>
 <script type="module" src="js/app.js"></script>

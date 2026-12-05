@@ -29,16 +29,21 @@ export function toast(msg, action) {
 // ボトムシート
 // =========================================================
 let sheetState = null; // { onClose }
-export function openSheet({ title, html, onClose }) {
+/** save: { label, form } を渡すと右上に保存ボタンを出す */
+export function openSheet({ title, html, onClose, save }) {
   const dlg = $('#sheet');
   if (dlg.open) { dlg.classList.remove('closing'); dlg.close(); }
   $('#sheet-title').textContent = title;
+  const sv = $('#sheet-save');
+  sv.hidden = !save;
+  if (save) { sv.textContent = save.label; sv.setAttribute('form', save.form); }
   const body = $('#sheet-body');
   body.innerHTML = html;
   body.scrollTop = 0;
   sheetState = { onClose };
   dlg.style.transform = '';
   dlg.showModal();
+  body.focus({ preventScroll: true }); // 最初のボタンに枠が出ないように
   return body;
 }
 /** silent=true は画面の切り替えで閉じるとき（onClose を呼ばない・すぐ消す） */
@@ -59,7 +64,7 @@ function setupSheet() {
   const dlg = $('#sheet');
   dlg.addEventListener('cancel', e => { e.preventDefault(); closeSheet(); }); // Esc キー
   dlg.addEventListener('click', e => { if (e.target === dlg) closeSheet(); }); // 外側をタップ
-  $('#sheet-close').onclick = () => closeSheet();
+  $('#sheet-cancel').onclick = () => closeSheet();
   // つまみを下へ引っぱって閉じる
   const handle = $('#sheet-head');
   let y0 = 0, t0 = 0, dy = 0, drag = false;
@@ -174,7 +179,7 @@ function highlight(text, q) {
   return `${esc(text.slice(0, i))}<mark>${esc(text.slice(i, i + q.length))}</mark>${esc(text.slice(i + q.length))}`;
 }
 export function autocomplete(input, items, onPick) {
-  const host = input.closest('.field') || input.parentElement;
+  const host = input.closest('.f') || input.parentElement;
   host.classList.add('ac-host');
   const list = document.createElement('ul');
   list.className = 'ac-list';
@@ -187,6 +192,7 @@ export function autocomplete(input, items, onPick) {
   let cur = [], sel = -1;
   function show() {
     const q = input.value.trim();
+    if (!q) { hide(); return; } // 何か入力するまでは出さない
     cur = items(q).filter(x => norm(x.value) !== norm(q) || x.sub).slice(0, 6);
     if (!cur.length || (cur.length === 1 && norm(cur[0].value) === norm(q))) { hide(); return; }
     sel = -1;
@@ -240,31 +246,6 @@ export function rank(records, keyFn, timeFn) {
     const has = all.filter(e => !norm(e.value).startsWith(n) && norm(e.value).includes(n));
     return [...starts, ...has];
   };
-}
-
-// =========================================================
-// アニメーション
-// =========================================================
-/** 数字をカウントアップして見せる */
-export function countUp(el, to, fmt) {
-  if (!el) return;
-  if (reduceMotion() || !to) { el.textContent = fmt(to); return; }
-  const t0 = performance.now(), dur = 600;
-  const step = now => {
-    const p = Math.min(1, (now - t0) / dur);
-    const e = 1 - Math.pow(1 - p, 3);
-    el.textContent = fmt(Math.round(to * e));
-    if (p < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-}
-/** 画面が切りかわったときの入場アニメーション */
-export function enter(root) {
-  if (reduceMotion()) return;
-  root.classList.remove('enter');
-  void root.offsetWidth;
-  root.classList.add('enter');
-  [...root.querySelectorAll('.item, .sw, .card, .tool, .quick a')].slice(0, 14).forEach((el, i) => el.style.setProperty('--i', i));
 }
 
 setupSheet();

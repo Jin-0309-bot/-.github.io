@@ -1,17 +1,16 @@
 import * as J from './jp.js';
 import * as S from './store.js';
 import * as U from './ui.js';
-const toast = U.toast;
 
+const toast = U.toast;
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const view = $('#view');
-const titleEl = $('#title');
-const backBtn = $('#back');
+const VERSION = '1.2';
 
-// ---------- 共通の小物 ----------
-function confirmBox(msg, ok = '削除する') {
+// ---------- 共通 ----------
+function confirmBox(msg, ok = '削除') {
   return new Promise(res => {
     const d = $('#confirm');
     $('#confirm-msg').textContent = msg;
@@ -25,18 +24,20 @@ async function copy(text) {
   catch { toast('コピーできませんでした'); }
 }
 const num = v => {
-  const n = Number(String(v).replace(/[,，\s円¥￥]/g, '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)));
+  const n = Number(String(v).replace(/[,，\s円¥￥]/g, '').replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)));
   return Number.isFinite(n) ? n : NaN;
 };
 const today = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
 const todayStr = () => J.ymd(new Date());
 const nowHM = () => { const d = new Date(); return `${J.pad2(d.getHours())}:${J.pad2(d.getMinutes())}`; };
 const toMin = hm => { if (!hm) return null; const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
-const fmtMin = m => (m == null ? '-' : `${Math.floor(m / 60)}:${J.pad2(Math.round(m % 60))}`);
+const fmtMin = m => (m == null ? '' : `${Math.floor(m / 60)}:${J.pad2(Math.round(m % 60))}`);
+const hm = s => (s ? s.replace(/^0(\d)/, '$1') : '');
 const md = s => { const d = J.parseYmd(s); return `${d.getMonth() + 1}/${d.getDate()}(${J.WEEK[d.getDay()]})`; };
-const dateLong = d => `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日（${J.WEEK[d.getDay()]}）`;
+const dateLong = d => `${d.getMonth() + 1}月${d.getDate()}日（${J.WEEK[d.getDay()]}）`;
 const ymKey = d => `${d.getFullYear()}-${J.pad2(d.getMonth() + 1)}`;
 const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
 const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
 async function downloadFile(name, blob) {
@@ -58,23 +59,34 @@ function csvBlob(rows) {
   }).join(',')).join('\r\n');
   return new Blob(['﻿' + body], { type: 'text/csv' }); // BOMつき：Excelで文字化けしない
 }
-function setHeader(title, back) {
-  titleEl.textContent = title;
+
+/** 上のバー。back: 戻り先, action: 右上のボタン */
+function setHeader(title, { back, backLabel = '戻る', action } = {}) {
+  $('#title').textContent = title;
   document.title = title === '事務の道具箱' ? title : `${title}｜事務の道具箱`;
-  backBtn.hidden = !back;
-  backBtn.dataset.to = back || '';
+  const b = $('#back');
+  b.hidden = !back;
+  b.dataset.to = back || '';
+  $('#back-label').textContent = backLabel;
+  $('#hact').innerHTML = action
+    ? `<a class="hbtn" href="${action.href}" ${action.aria ? `aria-label="${action.aria}"` : ''}>${action.icon ? `<svg class="ic"><use href="#i-${action.icon}"/></svg>` : action.label}</a>`
+    : '';
 }
 function setTab(name) {
   $$('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === name));
 }
-const icon = name => `<svg class="ic" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 function monthNav(cur) {
   const [y, m] = cur.split('-').map(Number);
   return `<div class="monthnav">
-    <button type="button" class="btn ghost" data-month="${ymKey(new Date(y, m - 2, 1))}" aria-label="前の月">‹</button>
+    <button type="button" data-month="${ymKey(new Date(y, m - 2, 1))}" aria-label="前の月">‹</button>
     <b>${y}年${m}月</b>
-    <button type="button" class="btn ghost" data-month="${ymKey(new Date(y, m, 1))}" aria-label="次の月">›</button>
+    <button type="button" data-month="${ymKey(new Date(y, m, 1))}" aria-label="次の月">›</button>
   </div>`;
+}
+const opts = (list, val) => list.map(x => { const [v, l] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(v)}" ${String(v) === String(val) ? 'selected' : ''}>${esc(l)}</option>`; }).join('');
+function seg(name, list, val) {
+  return `<div class="seg" role="radiogroup">${list.map(([v, l]) => `
+    <label><input type="radio" name="${name}" value="${v}" ${String(v) === String(val) ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
 }
 
 // ---------- ルーティング ----------
@@ -83,267 +95,233 @@ const route = (re, fn) => routes.push([re, fn]);
 function go(hash) { location.hash = hash; }
 let prevHash = '';
 let lastPage = '';
-/** anim=true のときは画面に入るアニメーションをつける */
-function render(anim = false) {
+function render() {
   U.closeSheet(true);
   const h = location.hash.replace(/^#/, '') || '/home';
-  // 一覧の上に出すシート（/memo/xxx など）は、一覧と同じ画面として扱う
-  const page = h.replace(/^\/(memo|todo|exp)\/.+$/, '/$1');
-  const changed = page !== lastPage;
+  const page = h.replace(/^\/(memo|todo|exp)\/.+$/, '/$1'); // 一覧の上に出すシートは一覧と同じ画面
+  if (page !== lastPage) window.scrollTo(0, 0);
   lastPage = page;
   for (const [re, fn] of routes) {
     const m = h.match(re);
-    if (m) {
-      if (changed) window.scrollTo(0, 0);
-      fn(...m.slice(1));
-      if (anim && changed) U.enter(view);
-      flashId = null;
-      return;
-    }
+    if (m) { fn(...m.slice(1)); return; }
   }
   go('/home');
 }
-window.addEventListener('hashchange', e => { prevHash = new URL(e.oldURL).hash; render(true); });
-backBtn.addEventListener('click', () => {
-  if (backBtn.dataset.to) go(backBtn.dataset.to); else history.back();
+window.addEventListener('hashchange', e => { prevHash = new URL(e.oldURL).hash; render(); });
+$('#back').addEventListener('click', e => {
+  const to = e.currentTarget.dataset.to;
+  if (to) go(to); else history.back();
 });
 
 // =========================================================
 // ホーム
 // =========================================================
 function dueInfo(t) {
-  if (!t.due) return { cls: '', label: '期限なし', days: Infinity };
+  if (!t.due) return { warn: false, label: '', days: Infinity };
   const n = J.diffDays(today(), J.parseYmd(t.due));
-  if (n < 0) return { cls: 'over', label: `${-n}日すぎています`, days: n };
-  if (n === 0) return { cls: 'today', label: '今日まで', days: 0 };
-  if (n === 1) return { cls: 'soon', label: '明日まで', days: 1 };
-  if (n <= 3) return { cls: 'soon', label: `あと${n}日`, days: n };
-  return { cls: '', label: `あと${n}日`, days: n };
+  if (n < 0) return { warn: true, label: `${-n}日超過`, days: n };
+  if (n === 0) return { warn: true, label: '今日', days: 0 };
+  if (n === 1) return { warn: false, label: '明日', days: 1 };
+  return { warn: false, label: `あと${n}日`, days: n };
 }
 route(/^\/home$/, () => {
-  setHeader('事務の道具箱'); setTab('home');
+  setHeader('事務の道具箱', { action: { icon: 'gear', href: '#/settings', aria: '設定' } }); setTab('home');
   const d = S.get();
   const t = today();
   const hol = J.holidayName(t);
-  const w = J.toWareki(t);
   const rec = d.attend[todayStr()] || {};
-  const openMemos = d.memos.filter(m => !m.done).sort((a, b) => b.at.localeCompare(a.at));
+  const openMemos = d.memos.filter(m => !m.done).length;
   const urgent = d.todos.filter(x => !x.done && x.due && dueInfo(x).days <= 3).sort((a, b) => a.due.localeCompare(b.due));
   const ym = ymKey(t);
   const monthTotal = d.expenses.filter(e => e.date.startsWith(ym)).reduce((s, e) => s + e.amount, 0);
 
-  let punch;
-  if (!rec.in) punch = `<button type="button" class="btn primary big" data-punch="in">${icon('in')}出勤</button>`;
-  else if (!rec.out) punch = `<div class="punched">出勤 <b>${rec.in}</b></div><button type="button" class="btn accent big" data-punch="out">${icon('out')}退勤</button>`;
+  let status, btn = '';
+  if (!rec.in) { status = '未出勤'; btn = '<button type="button" class="btn" data-punch="in">出勤</button>'; }
+  else if (!rec.out) { status = `出勤 ${hm(rec.in)}`; btn = '<button type="button" class="btn" data-punch="out">退勤</button>'; }
   else {
-    const work = toMin(rec.out) - toMin(rec.in) - (rec.brk ?? 0);
-    punch = `<div class="punched">出勤 <b>${rec.in}</b> ／ 退勤 <b>${rec.out}</b> ／ 実働 <b>${fmtMin(work)}</b></div>`;
+    const w = workOf(rec);
+    status = `${hm(rec.in)} – ${hm(rec.out)}`;
+    btn = `<span class="v">実働 ${fmtMin(w)}</span>`;
   }
 
   view.innerHTML = `
-    <section class="hero">
-      <div class="date">${t.getMonth() + 1}月${t.getDate()}日<small>（${J.WEEK[t.getDay()]}）</small></div>
-      <div class="sub">${t.getFullYear()}年・${w.text}${hol ? `<span class="hol">${esc(hol)}</span>` : ''}</div>
-    </section>
+    <div class="today">
+      <div class="d">${dateLong(t)}</div>
+      <div class="w">${t.getFullYear()}年・${J.toWareki(t).text}${hol ? `　<span class="hol">${esc(hol)}</span>` : ''}</div>
+    </div>
 
-    ${isStandalone || localStorage.getItem('jimu-hide-install') ? '' : `
-    <section class="card install">
-      <h2>${icon('phone')}ホーム画面に追加しよう</h2>
-      <p>${/iPhone|iPad|iPod/.test(navigator.userAgent)
-        ? 'Safari の下にある <b>共有ボタン（□に↑）</b> →「<b>ホーム画面に追加</b>」で、アプリのように使えます。'
-        : 'ブラウザのメニュー（︙）→「<b>ホーム画面に追加</b>」または「<b>アプリをインストール</b>」で、アプリのように使えます。'}</p>
-      <div class="row"><button type="button" class="btn" id="install-btn" hidden>インストール</button><button type="button" class="btn ghost" id="install-hide">閉じる</button></div>
-    </section>`}
+    <div class="sh">今日の勤怠</div>
+    <div class="group">
+      <div class="r"><div class="main num">${status}</div>${btn}</div>
+      <a class="r nav" href="#/attend"><div class="main">今月の記録</div></a>
+    </div>
 
-    <section class="card">
-      <div class="card-h"><h2>${icon('clock')}今日の勤怠</h2><a href="#/attend" class="more">一覧</a></div>
-      <div class="punch">${punch}</div>
-    </section>
+    <div class="sh">一覧</div>
+    <div class="group">
+      <a class="r nav" href="#/memo"><div class="main">未対応の伝言</div><span class="v">${openMemos}件</span></a>
+      <a class="r nav" href="#/todo"><div class="main">3日以内の締め切り</div><span class="v ${urgent.some(x => dueInfo(x).warn) ? 'warn' : ''}">${urgent.length}件</span></a>
+      <a class="r nav" href="#/exp"><div class="main">今月の経費</div><span class="v num">¥${J.yen(monthTotal)}</span></a>
+    </div>
 
-    <section class="card">
-      <div class="card-h"><h2>${icon('phone')}未対応の伝言 <span class="badge">${openMemos.length}</span></h2><a href="#/memo/new" class="more">＋ 伝言を書く</a></div>
-      ${openMemos.length ? `<ul class="mini">${openMemos.slice(0, 3).map(m => `
-        <li><a href="#/memo/${m.id}"><b>${esc(m.to || '（宛先なし）')}</b> さんへ：${esc(m.fromCompany ? m.fromCompany + ' ' : '')}${esc(m.fromName)}<span class="tag">${esc(m.kind)}</span></a></li>`).join('')}</ul>
-        ${openMemos.length > 3 ? `<a href="#/memo" class="more block">ほか ${openMemos.length - 3} 件</a>` : ''}` : '<p class="empty">未対応の伝言はありません</p>'}
-    </section>
+    ${urgent.length ? `<div class="sh">近い締め切り</div>
+    <div class="group">${urgent.slice(0, 5).map(x => { const i = dueInfo(x); return `
+      <a class="r" href="#/todo/${x.id}"><div class="main t">${esc(x.title)}</div><span class="v ${i.warn ? 'warn' : ''}">${i.label}</span></a>`; }).join('')}
+    </div>` : ''}`;
 
-    <section class="card">
-      <div class="card-h"><h2>${icon('flag')}近い締め切り</h2><a href="#/todo/new" class="more">＋ 追加</a></div>
-      ${urgent.length ? `<ul class="mini">${urgent.slice(0, 5).map(x => { const i = dueInfo(x); return `
-        <li><a href="#/todo/${x.id}"><span class="due ${i.cls}">${i.label}</span>${esc(x.title)}</a></li>`; }).join('')}</ul>` : '<p class="empty">3日以内の締め切りはありません</p>'}
-    </section>
-
-    <section class="card">
-      <div class="card-h"><h2>${icon('yen')}今月の経費</h2><a href="#/exp/new" class="more">＋ 記録</a></div>
-      <a class="total" href="#/exp">¥<span id="home-total">${J.yen(monthTotal)}</span><small>${d.expenses.filter(e => e.date.startsWith(ym)).length}件</small></a>
-    </section>
-
-    <section class="quick">
-      <a href="#/tools/tax">${icon('calc')}消費税</a>
-      <a href="#/tools/gensen">${icon('calc')}源泉徴収</a>
-      <a href="#/tools/days">${icon('cal')}日数計算</a>
-      <a href="#/tools/wareki">${icon('cal')}和暦</a>
-    </section>
-  `;
-
-  U.countUp($('#home-total'), monthTotal, J.yen);
-  $$('[data-punch]').forEach(b => b.onclick = () => {
+  $$('[data-punch]', view).forEach(b => b.onclick = () => {
     const key = todayStr();
     const r = { ...(S.get().attend[key] || {}) };
-    if (b.dataset.punch === 'in') { r.in = nowHM(); toast(`出勤 ${r.in} を記録しました`); }
-    else { r.out = nowHM(); if (r.brk == null) r.brk = S.get().settings.brkDefault; toast(`退勤 ${r.out} を記録しました。おつかれさまでした！`); }
+    if (b.dataset.punch === 'in') { r.in = nowHM(); toast(`出勤 ${hm(r.in)}`); }
+    else { r.out = nowHM(); if (r.brk == null) r.brk = S.get().settings.brkDefault; toast(`退勤 ${hm(r.out)}`); }
     S.get().attend[key] = r;
     S.save();
     render();
   });
-  const hide = $('#install-hide');
-  if (hide) hide.onclick = () => { localStorage.setItem('jimu-hide-install', '1'); render(); };
-  const ib = $('#install-btn');
-  if (ib && deferredInstall) {
-    ib.hidden = false;
-    ib.onclick = async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; render(); };
-  }
 });
 let deferredInstall = null;
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; if (location.hash === '' || location.hash === '#/home') render(); });
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; });
 
 // =========================================================
-// 計算ツール
+// 計算
 // =========================================================
 const TOOLS = [
-  ['tax', '消費税', '税込⇔税抜、8%・10%、端数処理'],
-  ['gensen', '源泉徴収', '報酬・料金の源泉税と請求額'],
-  ['days', '日数・営業日', '期間の日数、N営業日後、祝日'],
-  ['wareki', '和暦・年齢', '西暦⇔和暦、満年齢、早見表'],
-  ['daiji', '金額の大字', '領収書用「金壱萬円也」'],
-  ['percent', '割合・割引', 'N%引き、前年比、構成比'],
+  ['tax', '消費税', '税込・税抜の計算'],
+  ['gensen', '源泉徴収', '報酬・料金の源泉税と振込額'],
+  ['days', '日数・営業日', '期間の日数、N営業日後'],
+  ['wareki', '和暦・年齢', '西暦と和暦、満年齢'],
+  ['daiji', '金額の大字', '領収書の「金壱萬円也」'],
+  ['percent', '割合', '割引、前年比、構成比'],
 ];
 route(/^\/tools$/, () => {
   setHeader('計算'); setTab('tools');
-  view.innerHTML = `<div class="grid">${TOOLS.map(([k, n, s]) => `
-    <a class="tool" href="#/tools/${k}"><b>${n}</b><small>${s}</small></a>`).join('')}</div>`;
+  view.innerHTML = `<div class="sh"></div><div class="group">${TOOLS.map(([k, n, s]) => `
+    <a class="r nav" href="#/tools/${k}"><div class="main"><div class="t">${n}</div><div class="s">${s}</div></div></a>`).join('')}</div>`;
 });
-
+function toolHeader(title) { setHeader(title, { back: '/tools', backLabel: '計算' }); setTab('tools'); }
 function bindLive(fn) {
   $$('input,select', view).forEach(e => { e.addEventListener('input', fn); e.addEventListener('change', fn); });
   fn();
 }
-function seg(name, opts, val) {
-  return `<div class="seg" role="radiogroup">${opts.map(([v, l]) => `
-    <label><input type="radio" name="${name}" value="${v}" ${String(v) === String(val) ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
-}
 const radio = name => $(`input[name="${name}"]:checked`, view)?.value;
 function resultRows(rows) {
-  return rows.map(([k, v, strong]) => `<div class="rr${strong ? ' strong' : ''}"><span>${k}</span><b data-copy="${esc(String(v).replace(/[¥,−]/g, ''))}">${v}</b></div>`).join('');
+  return rows.map(([k, v, strong]) => `<div class="r ${strong ? 'strong' : ''}"><span class="main">${k}</span><span class="v num" data-copy="${esc(String(v).replace(/[¥,−]/g, ''))}">${v}</span></div>`).join('');
 }
+const blank = msg => `<div class="r"><span class="main" style="color:var(--muted)">${msg}</span></div>`;
 view.addEventListener('click', e => {
   const c = e.target.closest('[data-copy]');
   if (c) copy(c.dataset.copy);
 });
+const field = (label, input, unit = '') => `<label class="f"><span>${label}</span>${input}${unit ? `<span class="unit">${unit}</span>` : ''}</label>`;
+const segRow = (label, html) => `<div class="segrow">${label ? `<small>${label}</small>` : ''}${html}</div>`;
 
-// 消費税
 route(/^\/tools\/tax$/, () => {
-  setHeader('消費税', '/tools'); setTab('tools');
+  toolHeader('消費税');
   const st = S.get().settings;
   view.innerHTML = `
-    <section class="card">
-      <label class="field"><span>金額</span><input id="amt" inputmode="decimal" placeholder="例）10000" autocomplete="off"></label>
-      <div class="field"><span>入力した金額は</span>${seg('dir', [['excl', '税抜'], ['incl', '税込']], 'excl')}</div>
-      <div class="field"><span>税率</span>${seg('rate', [[10, '10%（標準）'], [8, '8%（軽減）']], 10)}</div>
-      <div class="field"><span>端数処理</span>${seg('mode', [['floor', '切り捨て'], ['round', '四捨五入'], ['ceil', '切り上げ']], st.taxMode)}</div>
-    </section>
-    <section class="card result" id="res"></section>
-    <p class="hint">結果の数字をタップするとコピーできます。</p>`;
+    <div class="sh"></div>
+    <div class="group">
+      ${field('金額', '<input id="amt" inputmode="decimal" placeholder="0" autocomplete="off">', '円')}
+      ${segRow('入力した金額', seg('dir', [['excl', '税抜'], ['incl', '税込']], 'excl'))}
+      ${segRow('税率', seg('rate', [[10, '10%'], [8, '8%（軽減）']], 10))}
+      ${segRow('端数', seg('mode', [['floor', '切り捨て'], ['round', '四捨五入'], ['ceil', '切り上げ']], st.taxMode))}
+    </div>
+    <div class="sh"></div>
+    <div class="group res" id="res"></div>
+    <p class="foot">数字をタップするとコピーできます。</p>`;
   $('#amt').focus();
   bindLive(() => {
     const a = num($('#amt').value);
     const rate = Number(radio('rate'));
     const mode = radio('mode');
     if (mode !== st.taxMode) { st.taxMode = mode; S.save(); }
-    if (!a && a !== 0 || Number.isNaN(a)) { $('#res').innerHTML = '<p class="empty">金額を入れてください</p>'; return; }
+    if ($('#amt').value === '' || Number.isNaN(a)) { $('#res').innerHTML = blank('金額を入力してください'); return; }
     const r = radio('dir') === 'excl' ? J.taxFromExcl(a, rate, mode) : J.taxFromIncl(a, rate, mode);
     $('#res').innerHTML = resultRows([
       ['税抜', `¥${J.yen(r.excl)}`, radio('dir') === 'incl'],
-      [`消費税（${rate}%）`, `¥${J.yen(r.tax)}`],
+      [`消費税 ${rate}%`, `¥${J.yen(r.tax)}`],
       ['税込', `¥${J.yen(r.incl)}`, radio('dir') === 'excl'],
     ]);
   });
 });
 
-// 源泉徴収
 route(/^\/tools\/gensen$/, () => {
-  setHeader('源泉徴収', '/tools'); setTab('tools');
+  toolHeader('源泉徴収');
   view.innerHTML = `
-    <section class="card">
-      <div class="field"><span>計算のしかた</span>${seg('gm', [['gross', '報酬額から'], ['net', '手取り額から']], 'gross')}</div>
-      <label class="field"><span id="amt-l">報酬額（税抜）</span><input id="amt" inputmode="decimal" placeholder="例）100000" autocomplete="off"></label>
-      <label class="check"><input type="checkbox" id="ctax" checked> 消費税（10%）も請求する</label>
-    </section>
-    <section class="card result" id="res"></section>
-    <details class="card note"><summary>計算のルール</summary>
-      <p>個人へ支払う原稿料・デザイン料・講演料などの報酬・料金の場合です（復興特別所得税を含む）。</p>
-      <ul><li>100万円以下の部分：<b>10.21%</b></li><li>100万円を超える部分：<b>20.42%</b></li>
-      <li>請求書で消費税が分けて書かれているときは、税抜の金額にかけます。</li><li>1円未満は切り捨てます。</li></ul>
-      <p>給与の源泉徴収（月額表）とは計算が違います。</p>
-    </details>`;
+    <div class="sh"></div>
+    <div class="group">
+      ${segRow('', seg('gm', [['gross', '報酬額から'], ['net', '手取り額から']], 'gross'))}
+      ${field('<span id="amt-l">報酬額</span>', '<input id="amt" inputmode="decimal" placeholder="0" autocomplete="off">', '円')}
+      <label class="toggle"><span>消費税10%も請求する</span><input type="checkbox" id="ctax" checked></label>
+    </div>
+    <div class="sh"></div>
+    <div class="group res" id="res"></div>
+    <div class="sh">計算方法</div>
+    <div class="group note">
+      <p>個人への原稿料・デザイン料・講演料などの報酬・料金（復興特別所得税を含む）。</p>
+      <ul><li>100万円以下の部分：10.21%</li><li>100万円を超える部分：20.42%</li><li>消費税を区分して請求する場合は税抜額にかける</li><li>1円未満切り捨て</li></ul>
+    </div>`;
   bindLive(() => {
     const netMode = radio('gm') === 'net';
-    $('#amt-l').textContent = netMode ? '手取りにしたい額（源泉を引いた額・税抜）' : '報酬額（税抜）';
+    $('#amt-l').textContent = netMode ? '手取り額' : '報酬額';
     const a = num($('#amt').value);
-    if (!a || Number.isNaN(a)) { $('#res').innerHTML = '<p class="empty">金額を入れてください</p>'; return; }
+    if (!a || Number.isNaN(a)) { $('#res').innerHTML = blank('金額を入力してください（税抜）'); return; }
     const gross = netMode ? J.grossFromNet(a) : a;
     const w = J.withholding(gross);
     const tax = $('#ctax').checked ? Math.floor(gross * 0.1) : 0;
     $('#res').innerHTML = resultRows([
       ['報酬額（税抜）', `¥${J.yen(gross)}`, netMode],
-      ...(tax ? [['消費税（10%）', `¥${J.yen(tax)}`]] : []),
+      ...(tax ? [['消費税', `¥${J.yen(tax)}`]] : []),
       ['源泉徴収税額', `−¥${J.yen(w)}`],
-      ['お支払い額（振込額）', `¥${J.yen(gross + tax - w)}`, !netMode],
+      ['振込額', `¥${J.yen(gross + tax - w)}`, !netMode],
     ]);
   });
 });
 
-// 日数・営業日
 route(/^\/tools\/days$/, () => {
-  setHeader('日数・営業日', '/tools'); setTab('tools');
+  toolHeader('日数・営業日');
   const t = todayStr();
   const y = new Date().getFullYear();
   view.innerHTML = `
-    <section class="card">
-      <h2>2つの日付のあいだ</h2>
-      <div class="two"><label class="field"><span>開始日</span><input type="date" id="d1" value="${t}"></label>
-      <label class="field"><span>終了日</span><input type="date" id="d2" value="${J.ymd(J.endOfMonth(y, new Date().getMonth() + 1))}"></label></div>
-      <div id="r1" class="result"></div>
-    </section>
-    <section class="card">
-      <h2>N日後・N営業日後</h2>
-      <div class="two"><label class="field"><span>基準日</span><input type="date" id="b" value="${t}"></label>
-      <label class="field"><span>日数（前なら −）</span><input id="n" inputmode="numeric" value="10"></label></div>
-      <div id="r2" class="result"></div>
-    </section>
-    <label class="check pad"><input type="checkbox" id="ye"> 年末年始（12/29〜1/3）も休みとして数える</label>
-    <details class="card note"><summary>${y}年の祝日</summary><table class="tbl">${[...J.holidaysOf(y)].sort().map(([k, n]) => `<tr><td>${md(k)}</td><td>${esc(n)}</td></tr>`).join('')}</table></details>`;
+    <div class="sh">期間</div>
+    <div class="group">
+      ${field('開始日', `<input type="date" id="d1" value="${t}">`)}
+      ${field('終了日', `<input type="date" id="d2" value="${J.ymd(J.endOfMonth(y, new Date().getMonth() + 1))}">`)}
+    </div>
+    <div class="sh"></div>
+    <div class="group res" id="r1"></div>
+    <div class="sh">日付を数える</div>
+    <div class="group">
+      ${field('基準日', `<input type="date" id="b" value="${t}">`)}
+      ${field('日数', '<input id="n" inputmode="numeric" value="10">', '日後')}
+    </div>
+    <p class="foot">前の日付を出すときはマイナスで入力します。</p>
+    <div class="sh"></div>
+    <div class="group res" id="r2"></div>
+    <div class="sh"></div>
+    <div class="group"><label class="toggle"><span>年末年始（12/29〜1/3）を休日にする</span><input type="checkbox" id="ye"></label></div>
+    <div class="sh"></div>
+    <details class="group"><summary class="r"><span class="main">${y}年の祝日</span></summary>
+      <table class="tbl">${[...J.holidaysOf(y)].sort().map(([k, n]) => `<tr><td>${md(k)}</td><td>${esc(n)}</td></tr>`).join('')}</table></details>`;
   bindLive(() => {
     const opt = { yearEnd: $('#ye').checked };
     const v1 = $('#d1').value, v2 = $('#d2').value;
     if (v1 && v2) {
       const a = J.parseYmd(v1), b = J.parseYmd(v2);
-      const diff = J.diffDays(a, b);
+      const diff = Math.abs(J.diffDays(a, b));
       const biz = J.countBusinessDays(a, b, opt);
-      const total = Math.abs(diff) + 1;
+      const total = diff + 1;
       $('#r1').innerHTML = resultRows([
-        ['日数（開始日を含めない）', `${J.yen(Math.abs(diff))}日`],
-        ['日数（両方の日を含める）', `${J.yen(total)}日`, true],
-        ['うち営業日（土日祝を除く）', `${biz}日`, true],
-        ['うち休日', `${total - biz}日`],
-        ['週にすると', `${Math.floor(total / 7)}週と${total % 7}日`],
+        ['両端を含む日数', `${J.yen(total)}日`, true],
+        ['営業日（土日祝を除く）', `${biz}日`, true],
+        ['休日', `${total - biz}日`],
+        ['開始日を含まない日数', `${J.yen(diff)}日`],
       ]);
     }
     const bv = $('#b').value, n = parseInt(num($('#n').value), 10);
     if (bv && Number.isFinite(n)) {
       const base = J.parseYmd(bv);
       const d1 = J.addDays(base, n), d2 = J.addBusinessDays(base, n, opt);
-      const lbl = d => `${dateLong(d)}${J.holidayName(d) ? `・${J.holidayName(d)}` : ''}`;
+      const lbl = d => `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}（${J.WEEK[d.getDay()]}）`;
       $('#r2').innerHTML = resultRows([
         [`${Math.abs(n)}日${n < 0 ? '前' : '後'}`, lbl(d1)],
         [`${Math.abs(n)}営業日${n < 0 ? '前' : '後'}`, lbl(d2), true],
@@ -352,38 +330,36 @@ route(/^\/tools\/days$/, () => {
   });
 });
 
-// 和暦・年齢
 route(/^\/tools\/wareki$/, () => {
-  setHeader('和暦・年齢', '/tools'); setTab('tools');
+  toolHeader('和暦・年齢');
   const y = new Date().getFullYear();
   const ETO = '子丑寅卯辰巳午未申酉戌亥';
   view.innerHTML = `
-    <section class="card">
-      <h2>西暦 → 和暦</h2>
-      <label class="field"><span>西暦年</span><input id="sy" inputmode="numeric" value="${y}"></label>
-      <div id="r1" class="result"></div>
-    </section>
-    <section class="card">
-      <h2>和暦 → 西暦</h2>
-      <div class="two"><label class="field"><span>元号</span><select id="era">${J.ERAS.map(e => `<option>${e.name}</option>`).join('')}</select></label>
-      <label class="field"><span>年（元年は1）</span><input id="wy" inputmode="numeric" value="1"></label></div>
-      <div id="r2" class="result"></div>
-    </section>
-    <section class="card">
-      <h2>満年齢</h2>
-      <div class="two"><label class="field"><span>生年月日</span><input type="date" id="bd" value="1990-04-01"></label>
-      <label class="field"><span>基準日</span><input type="date" id="on" value="${todayStr()}"></label></div>
-      <div id="r3" class="result"></div>
-    </section>
-    <details class="card note"><summary>早見表（西暦・和暦・今年の年齢）</summary>
-      <table class="tbl"><tr><th>西暦</th><th>和暦</th><th>干支</th><th>今年なる年齢</th></tr>
-      ${Array.from({ length: 90 }, (_, i) => y - i).map(yy => `<tr><td>${yy}</td><td>${J.warekiOfYear(yy).join('<br>')}</td><td>${ETO[((yy - 4) % 12 + 12) % 12]}</td><td>${y - yy}歳</td></tr>`).join('')}
+    <div class="sh">西暦から和暦</div>
+    <div class="group">${field('西暦', `<input id="sy" inputmode="numeric" value="${y}">`, '年')}</div>
+    <div class="group res" id="r1" style="margin-top:8px"></div>
+    <div class="sh">和暦から西暦</div>
+    <div class="group">
+      ${field('元号', `<select id="era">${opts(J.ERAS.map(e => e.name), '令和')}</select>`)}
+      ${field('年', '<input id="wy" inputmode="numeric" value="1">', '年')}
+    </div>
+    <div class="group res" id="r2" style="margin-top:8px"></div>
+    <div class="sh">満年齢</div>
+    <div class="group">
+      ${field('生年月日', '<input type="date" id="bd" value="1990-04-01">')}
+      ${field('基準日', `<input type="date" id="on" value="${todayStr()}">`)}
+    </div>
+    <div class="group res" id="r3" style="margin-top:8px"></div>
+    <div class="sh"></div>
+    <details class="group"><summary class="r"><span class="main">早見表</span></summary>
+      <table class="tbl"><tr><th>西暦</th><th>和暦</th><th>干支</th><th>${y}年の年齢</th></tr>
+      ${Array.from({ length: 90 }, (_, i) => y - i).map(yy => `<tr><td>${yy}</td><td>${J.warekiOfYear(yy).join('<br>')}</td><td>${ETO[((yy - 4) % 12 + 12) % 12]}</td><td>${y - yy}</td></tr>`).join('')}
       </table></details>`;
   bindLive(() => {
     const sy = parseInt(num($('#sy').value), 10);
-    $('#r1').innerHTML = sy > 1868 && sy < 3000 ? resultRows([['和暦', J.warekiOfYear(sy).join(' ／ '), true]]) : '<p class="empty">1869〜の西暦を入れてください</p>';
+    $('#r1').innerHTML = sy > 1868 && sy < 3000 ? resultRows([['和暦', J.warekiOfYear(sy).join('／'), true]]) : blank('1869年以降を入力してください');
     const wy = parseInt(num($('#wy').value), 10);
-    $('#r2').innerHTML = wy > 0 ? resultRows([['西暦', `${J.seirekiOf($('#era').value, wy)}年`, true]]) : '';
+    $('#r2').innerHTML = wy > 0 ? resultRows([['西暦', `${J.seirekiOf($('#era').value, wy)}年`, true]]) : blank('年を入力してください');
     const bd = $('#bd').value, on = $('#on').value;
     if (bd && on) {
       const b = J.parseYmd(bd), o = J.parseYmd(on);
@@ -396,86 +372,78 @@ route(/^\/tools\/wareki$/, () => {
   });
 });
 
-// 大字
 route(/^\/tools\/daiji$/, () => {
-  setHeader('金額の大字', '/tools'); setTab('tools');
+  toolHeader('金額の大字');
   view.innerHTML = `
-    <section class="card">
-      <label class="field"><span>金額</span><input id="amt" inputmode="numeric" placeholder="例）123000" autocomplete="off"></label>
-    </section>
-    <section class="card result" id="res"></section>
-    <p class="hint">領収書や小切手では、書きかえを防ぐため「壱・弐・参・拾」などの大字を使います。数字をタップするとコピーできます。</p>`;
+    <div class="sh"></div>
+    <div class="group">${field('金額', '<input id="amt" inputmode="numeric" placeholder="0" autocomplete="off">', '円')}</div>
+    <div class="sh"></div>
+    <div class="group res" id="res"></div>
+    <p class="foot">領収書や小切手の金額欄では、書き換えを防ぐために大字を使います。</p>`;
   $('#amt').focus();
   bindLive(() => {
     const a = Math.floor(num($('#amt').value));
-    if (!(a > 0) || a >= 1e16) { $('#res').innerHTML = '<p class="empty">金額を入れてください</p>'; return; }
+    if (!(a > 0) || a >= 1e16) { $('#res').innerHTML = blank('金額を入力してください'); return; }
     $('#res').innerHTML = resultRows([
       ['大字', `金${J.toDaiji(a)}円也`, true],
       ['漢数字', `金${J.toKansuji(a)}円`],
-      ['数字', `金${J.yen(a)}円也`],
-      ['数字（記号）', `¥${J.yen(a)}-`],
+      ['算用数字', `¥${J.yen(a)}-`],
     ]);
   });
 });
 
-// 割合
 route(/^\/tools\/percent$/, () => {
-  setHeader('割合・割引', '/tools'); setTab('tools');
+  toolHeader('割合');
   view.innerHTML = `
-    <section class="card">
-      <h2>N%引き・N%増し</h2>
-      <div class="two"><label class="field"><span>元の金額</span><input id="p1" inputmode="decimal" value="10000"></label>
-      <label class="field"><span>%</span><input id="p2" inputmode="decimal" value="20"></label></div>
-      <div id="r1" class="result"></div>
-    </section>
-    <section class="card">
-      <h2>AはBの何%？（前年比・構成比・達成率）</h2>
-      <div class="two"><label class="field"><span>A（今年・部分）</span><input id="a" inputmode="decimal" value="120"></label>
-      <label class="field"><span>B（前年・全体）</span><input id="b" inputmode="decimal" value="100"></label></div>
-      <div id="r2" class="result"></div>
-    </section>`;
+    <div class="sh">割引・割増</div>
+    <div class="group">
+      ${field('金額', '<input id="p1" inputmode="decimal" value="10000">', '円')}
+      ${field('割合', '<input id="p2" inputmode="decimal" value="20">', '%')}
+    </div>
+    <div class="group res" id="r1" style="margin-top:8px"></div>
+    <div class="sh">AはBの何%か</div>
+    <div class="group">
+      ${field('A', '<input id="a" inputmode="decimal" value="120">')}
+      ${field('B', '<input id="b" inputmode="decimal" value="100">')}
+    </div>
+    <div class="group res" id="r2" style="margin-top:8px"></div>`;
   bindLive(() => {
     const v = num($('#p1').value), p = num($('#p2').value);
     $('#r1').innerHTML = Number.isFinite(v) && Number.isFinite(p) ? resultRows([
       [`${p}%引き`, `¥${J.yen(v * (1 - p / 100))}`, true],
-      ['引かれる額', `¥${J.yen(v * p / 100)}`],
+      ['差額', `¥${J.yen(v * p / 100)}`],
       [`${p}%増し`, `¥${J.yen(v * (1 + p / 100))}`],
     ]) : '';
     const a = num($('#a').value), b = num($('#b').value);
     $('#r2').innerHTML = b ? resultRows([
-      ['割合（A÷B）', `${(a / b * 100).toFixed(1)}%`, true],
+      ['A ÷ B', `${(a / b * 100).toFixed(1)}%`, true],
       ['増減', `${a - b >= 0 ? '+' : ''}${J.yen(a - b)}（${a - b >= 0 ? '+' : ''}${((a - b) / b * 100).toFixed(1)}%）`],
     ]) : '';
   });
 });
 
 // =========================================================
-// 一覧＋ボトムシートの共通部分
+// 一覧＋シートの共通部分
 // =========================================================
-let flashId = null; // 保存した直後の行を光らせる
-/** シートを閉じたら一覧へ戻す（一覧から来たときは「戻る」で、そうでなければ置きかえで） */
+/** シートを閉じたら一覧へ戻す */
 function backToList(listPath) {
   if (location.hash === '#' + listPath) { render(); return; }
   if (prevHash === '#' + listPath) history.back(); else location.replace('#' + listPath);
 }
-function checkRadio(root, name, value) {
-  const r = root.querySelector(`input[name="${name}"][value="${CSS.escape(value)}"]`);
-  if (r) r.checked = true;
-}
-/** 消してから「元に戻す」を出す */
-async function deleteWithUndo(list, id, label, rowEl, onExpire) {
+async function deleteWithUndo(list, id, rowEl, onExpire) {
   const item = S.get()[list].find(x => x.id === id);
   if (!item) return;
   await U.collapse(rowEl);
   S.remove(list, id);
   if (!U.sheetOpen()) render();
-  U.toast(`${label}を削除しました`, {
-    label: '元に戻す',
-    fn: () => { S.get()[list].push(item); S.save(); flashId = item.id; render(); },
+  toast('削除しました', {
+    label: '取り消す',
+    fn: () => { S.get()[list].push(item); S.save(); render(); },
     expire: onExpire ? () => onExpire(item) : null,
   });
 }
-const flashCls = id => (flashId === id ? 'flash' : '');
+const actGroup = items => `<div class="group">${items.filter(Boolean).join('')}</div>`;
+const actBtn = (id, label, danger) => `<button type="button" class="r act ${danger ? 'danger' : ''}" id="${id}">${label}</button>`;
 
 // =========================================================
 // 伝言
@@ -486,7 +454,7 @@ function memoText(m) {
   const d = new Date(m.at);
   return [
     `【伝言】${m.to ? m.to + ' さんへ' : ''}`,
-    `${d.getMonth() + 1}/${d.getDate()}(${J.WEEK[d.getDay()]}) ${J.pad2(d.getHours())}:${J.pad2(d.getMinutes())}`,
+    `${d.getMonth() + 1}/${d.getDate()}(${J.WEEK[d.getDay()]}) ${d.getHours()}:${J.pad2(d.getMinutes())}`,
     `${m.fromCompany ? m.fromCompany + ' ' : ''}${m.fromName} 様より`,
     `用件：${m.kind}`,
     m.phone ? `電話：${m.phone}` : '',
@@ -502,44 +470,38 @@ function toggleMemo(id) {
   const m = S.get().memos.find(x => x.id === id);
   m.done = !m.done;
   S.save();
-  toast(m.done ? '対応済にしました' : '未対応に戻しました', { label: '元に戻す', fn: () => { m.done = !m.done; S.save(); render(); } });
-  return m;
+  toast(m.done ? '対応済みにしました' : '未対応に戻しました', { label: '取り消す', fn: () => { m.done = !m.done; S.save(); render(); } });
+}
+function whenText(iso) {
+  const d = new Date(iso);
+  return J.ymd(d) === todayStr() ? `${d.getHours()}:${J.pad2(d.getMinutes())}` : `${d.getMonth() + 1}/${d.getDate()}`;
 }
 function renderMemoList() {
-  setHeader('伝言メモ'); setTab('memo');
+  setHeader('伝言', { action: { label: '追加', href: '#/memo/new' } }); setTab('memo');
   const all = S.get().memos.slice().sort((a, b) => b.at.localeCompare(a.at));
+  const openN = all.filter(m => !m.done).length;
   const list = memoFilter === 'open' ? all.filter(m => !m.done) : all;
   view.innerHTML = `
-    <div class="toolbar">${seg('mf', [['open', `未対応（${all.filter(m => !m.done).length}）`], ['all', `すべて（${all.length}）`]], memoFilter)}</div>
-    ${list.length ? `<p class="hint swipe-hint">→ 右へスワイプで対応済　← 左へスワイプで削除</p>` : ''}
-    ${list.length ? list.map(m => {
-      const d = new Date(m.at);
-      return U.swipeRow(`<article class="item memo ${m.done ? 'done' : ''}">
-        <a href="#/memo/${m.id}" class="item-main">
-          <div class="meta">${md(J.ymd(d))} ${J.pad2(d.getHours())}:${J.pad2(d.getMinutes())}　<span class="tag">${esc(m.kind)}</span></div>
-          <div class="ttl"><b>${esc(m.to || '（宛先なし）')}</b> さんへ</div>
-          <div class="from">${esc(m.fromCompany)} ${esc(m.fromName)} 様${m.body ? `：${esc(m.body)}` : ''}</div>
-        </a>
-        <div class="item-act">
-          ${m.phone ? `<a class="btn sm ghost" href="tel:${esc(m.phone)}" aria-label="電話する">${icon('phone')}</a>` : ''}
-          <button type="button" class="btn sm ghost" data-share="${m.id}" aria-label="共有">${icon('share')}</button>
-        </div>
-      </article>`, {
-        id: m.id, cls: flashCls(m.id),
-        right: { label: m.done ? '↩︎ 未対応に戻す' : '✓ 対応済', cls: 'ok' },
-        left: { label: '削除', cls: 'del' },
-      });
-    }).join('') : `<p class="empty big">${memoFilter === 'open' ? '未対応の伝言はありません 🎉' : 'まだ伝言はありません'}</p>`}
-    <a class="fab" href="#/memo/new" aria-label="伝言を書く">＋</a>`;
+    <div class="top-seg">${seg('mf', [['open', `未対応 ${openN}`], ['all', 'すべて']], memoFilter)}</div>
+    <div class="sh"></div>
+    ${list.length ? `<div class="group clip">${list.map(m => U.swipeRow(`
+      <a class="r ${m.done ? 'done' : ''}" href="#/memo/${m.id}">
+        <div class="main"><div class="t">${esc(m.to || '宛先なし')}さんへ</div>
+        <div class="s">${esc([m.fromCompany, m.fromName && m.fromName + '様'].filter(Boolean).join(' '))}・${esc(m.kind)}</div></div>
+        <span class="v num">${whenText(m.at)}</span>
+      </a>`, {
+      id: m.id,
+      right: { label: m.done ? '未対応' : '対応済み', cls: 'ok' },
+      left: { label: '削除', cls: 'del' },
+    })).join('')}</div>` : `<p class="empty">${memoFilter === 'open' ? '未対応の伝言はありません' : '伝言はありません'}</p>`}`;
   $$('input[name="mf"]', view).forEach(r => r.onchange = () => { memoFilter = r.value; render(); });
-  $$('[data-share]', view).forEach(b => b.onclick = () => shareText(memoText(S.get().memos.find(x => x.id === b.dataset.share))));
   U.enableSwipe(view, {
     onRight: async (id, row) => {
       const m = S.get().memos.find(x => x.id === id);
       if (memoFilter === 'open' && !m.done) await U.collapse(row);
       toggleMemo(id); render();
     },
-    onLeft: (id, row) => deleteWithUndo('memos', id, '伝言', row),
+    onLeft: (id, row) => deleteWithUndo('memos', id, row),
   });
 }
 route(/^\/memo$/, renderMemoList);
@@ -550,37 +512,40 @@ route(/^\/memo\/(new|[\w]+)$/, id => {
   const m = isNew ? { id: S.uid(), at: new Date().toISOString(), to: '', fromCompany: '', fromName: '', phone: '', kind: KINDS[0], body: '', taker: d.settings.name, done: false } : d.memos.find(x => x.id === id);
   if (!m) return location.replace('#/memo');
   const at = new Date(m.at);
+  const kinds = KINDS.includes(m.kind) ? KINDS : [m.kind, ...KINDS];
   const body = U.openSheet({
-    title: isNew ? '伝言を書く' : '伝言',
+    title: isNew ? '新しい伝言' : '伝言',
+    save: { label: isNew ? '追加' : '保存', form: 'f' },
     onClose: () => backToList('/memo'),
     html: `
-    <form class="form" id="f">
-      <label class="field"><span>だれ宛て？</span><input name="to" value="${esc(m.to)}" placeholder="例）田中"></label>
-      <div class="two">
-        <label class="field"><span>相手の会社</span><input name="fromCompany" value="${esc(m.fromCompany)}" placeholder="例）山田商事"></label>
-        <label class="field"><span>相手の名前 <em>必須</em></span><input name="fromName" value="${esc(m.fromName)}" placeholder="例）佐藤" required></label>
+    <form id="f">
+      <div class="group">
+        ${field('宛先', `<input name="to" value="${esc(m.to)}" placeholder="田中">`)}
+        ${field('会社', `<input name="fromCompany" value="${esc(m.fromCompany)}" placeholder="山田商事">`)}
+        ${field('名前', `<input name="fromName" value="${esc(m.fromName)}" placeholder="佐藤" required>`)}
+        ${field('電話番号', `<input name="phone" type="tel" value="${esc(m.phone)}" placeholder="03-1234-5678" autocomplete="off">`)}
       </div>
-      <label class="field"><span>電話番号</span><input name="phone" type="tel" value="${esc(m.phone)}" placeholder="例）03-1234-5678" autocomplete="off"></label>
-      <div class="field"><span>用件</span><div class="chips">${KINDS.map(k => `<label><input type="radio" name="kind" value="${k}" ${k === m.kind ? 'checked' : ''}><span>${k}</span></label>`).join('')}</div></div>
-      <label class="field"><span>内容・メモ</span><textarea name="body" rows="3" placeholder="例）見積書の件。15時以降なら在席とのこと">${esc(m.body)}</textarea></label>
-      <div class="two">
-        <label class="field"><span>受けた日時</span><input name="at" type="datetime-local" value="${J.ymd(at)}T${J.pad2(at.getHours())}:${J.pad2(at.getMinutes())}"></label>
-        <label class="field"><span>受けた人</span><input name="taker" value="${esc(m.taker)}" placeholder="自分の名前" autocomplete="off"></label>
+      <div class="sh"></div>
+      <div class="group">${field('用件', `<select name="kind">${opts(kinds, m.kind)}</select>`)}</div>
+      <div class="sh"></div>
+      <div class="group"><label class="f col"><textarea name="body" rows="3" placeholder="内容">${esc(m.body)}</textarea></label></div>
+      <div class="sh"></div>
+      <div class="group">
+        ${field('日時', `<input name="at" type="datetime-local" value="${J.ymd(at)}T${J.pad2(at.getHours())}:${J.pad2(at.getMinutes())}">`)}
+        ${field('受けた人', `<input name="taker" value="${esc(m.taker)}" placeholder="自分の名前" autocomplete="off">`)}
       </div>
-      <div class="actions">
-        ${isNew ? '' : '<button type="button" class="btn danger ghost" id="del">削除</button>'}
-        ${isNew ? '' : '<button type="button" class="btn ghost" id="sh">共有</button>'}
-        ${isNew ? '' : `<button type="button" class="btn ghost" id="tg">${m.done ? '未対応に戻す' : '対応済にする'}</button>`}
-        <button class="btn primary">保存</button>
-      </div>
-    </form>`,
+    </form>
+    ${isNew ? '' : `<div class="sh"></div>${actGroup([
+      m.phone ? `<a class="r act" href="tel:${esc(m.phone)}">電話をかける</a>` : '',
+      actBtn('sh', '共有'),
+      actBtn('tg', m.done ? '未対応に戻す' : '対応済みにする'),
+    ])}<div class="sh"></div>${actGroup([actBtn('del', '削除', true)])}`}`,
   });
   const f = $('#f', body);
-  // 入力候補：過去の伝言から
   const past = d.memos.filter(x => x.id !== m.id);
   U.autocomplete(f.to, U.rank(past, x => x.to, x => x.at));
   const companies = U.rank(past, x => x.fromCompany, x => x.at);
-  U.autocomplete(f.fromCompany, q => companies(q).map(e => ({ ...e, sub: `前回：${e.last.fromName} 様${e.last.phone ? '・' + e.last.phone : ''}` })), e => {
+  U.autocomplete(f.fromCompany, q => companies(q).map(e => ({ ...e, sub: [e.last.fromName && e.last.fromName + '様', e.last.phone].filter(Boolean).join('・') })), e => {
     if (!f.fromName.value) f.fromName.value = e.last.fromName;
     if (!f.phone.value) f.phone.value = e.last.phone || '';
   });
@@ -596,22 +561,23 @@ route(/^\/memo\/(new|[\w]+)$/, id => {
     const item = { ...m, ...fd, at: fd.at ? new Date(fd.at).toISOString() : m.at };
     if (fd.taker && !d.settings.name) d.settings.name = fd.taker;
     S.upsert('memos', item);
-    flashId = item.id;
     U.closeSheet();
-    toast('伝言を保存しました');
+    toast('保存しました');
   };
   if (!isNew) {
-    $('#del', body).onclick = () => { U.closeSheet(); deleteWithUndo('memos', m.id, '伝言'); };
+    $('#del', body).onclick = () => { U.closeSheet(); deleteWithUndo('memos', m.id); };
     $('#sh', body).onclick = () => shareText(memoText(m));
     $('#tg', body).onclick = () => { toggleMemo(m.id); U.closeSheet(); };
   }
 });
 
 // =========================================================
-// 期限（ToDo）
+// 締め切り
 // =========================================================
 const TODO_CATS = ['請求書', '支払い', '申請・届出', '提出物', '連絡', 'その他'];
-const REPEATS = [['', 'しない'], ['week', '毎週'], ['month', '毎月（同じ日）'], ['monthEnd', '毎月末'], ['year', '毎年']];
+const REPEATS = [['', 'なし'], ['week', '毎週'], ['month', '毎月（同じ日）'], ['monthEnd', '毎月末'], ['year', '毎年']];
+const repeatLabel = v => (REPEATS.find(r => r[0] === v) || ['', ''])[1];
+let showDone = false;
 function nextDue(due, rep) {
   const d = J.parseYmd(due);
   if (rep === 'week') return J.ymd(J.addDays(d, 7));
@@ -640,44 +606,48 @@ function toggleTodo(id) {
     if (spawnedId) { t.spawned = false; d.todos = d.todos.filter(x => x.id !== spawnedId); }
     S.save(); render();
   };
-  toast(spawnedId ? `完了！次回（${md(nextDue(t.due, t.repeat))}）を登録しました` : (t.done ? '完了にしました' : '未完了に戻しました'), { label: '元に戻す', fn: undo });
+  toast(spawnedId ? `完了。次回は${md(nextDue(t.due, t.repeat))}` : (t.done ? '完了しました' : '未完了に戻しました'), { label: '取り消す', fn: undo });
 }
 function renderTodoList() {
-  setHeader('締め切り'); setTab('todo');
+  setHeader('締め切り', { action: { label: '追加', href: '#/todo/new' } }); setTab('todo');
   const all = S.get().todos;
   const open = all.filter(x => !x.done).sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
   const done = all.filter(x => x.done).sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || ''));
-  const row = x => { const i = dueInfo(x); return U.swipeRow(`
-    <article class="item todo ${x.done ? 'done' : ''}">
-      <button type="button" class="chk" data-tg="${x.id}" aria-label="${x.done ? '未完了に戻す' : '完了にする'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
-      <a href="#/todo/${x.id}" class="item-main">
-        <div class="ttl">${esc(x.title)}</div>
-        <div class="meta">${x.due ? `${md(x.due)}　` : ''}${x.done ? '' : `<span class="due ${i.cls}">${i.label}</span>`}<span class="tag">${esc(x.cat)}</span>${x.repeat ? `<span class="tag">${icon('repeat')}${REPEATS.find(r => r[0] === x.repeat)[1]}</span>` : ''}</div>
-      </a>
-    </article>`, {
-      id: x.id, cls: flashCls(x.id),
-      right: { label: x.done ? '↩︎ 戻す' : '✓ 完了', cls: 'ok' },
+  const row = x => {
+    const i = dueInfo(x);
+    const sub = [x.due && md(x.due), x.cat, x.repeat && repeatLabel(x.repeat).replace(/（.*）/, '')].filter(Boolean).join('・');
+    return U.swipeRow(`
+      <div class="r ${x.done ? 'done' : ''}">
+        <button type="button" class="chk" data-tg="${x.id}" aria-label="${x.done ? '未完了に戻す' : '完了'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+        <a href="#/todo/${x.id}" class="main"><div class="t">${esc(x.title)}</div><div class="s">${esc(sub)}</div></a>
+        ${x.done ? '' : `<span class="v ${i.warn ? 'warn' : ''}">${i.label}</span>`}
+      </div>`, {
+      id: x.id,
+      right: { label: x.done ? '戻す' : '完了', cls: 'ok' },
       left: { label: '削除', cls: 'del' },
-    }); };
+    });
+  };
   view.innerHTML = `
-    ${open.length ? `<p class="hint swipe-hint">→ 右へスワイプで完了　← 左へスワイプで削除</p>${open.map(row).join('')}` : '<p class="empty big">締め切りはありません 🎉</p>'}
-    ${done.length ? `<details class="donebox"><summary>完了したもの（${done.length}）</summary>${done.slice(0, 50).map(row).join('')}
-      <button type="button" class="btn ghost sm" id="clear-done">完了したものを消す</button></details>` : ''}
-    <a class="fab" href="#/todo/new" aria-label="締め切りを追加">＋</a>`;
+    <div class="sh"></div>
+    ${open.length ? `<div class="group clip">${open.map(row).join('')}</div>` : '<p class="empty">締め切りはありません</p>'}
+    ${done.length ? `<div class="sh"><span>完了 ${done.length}件</span><span>${showDone ? '<button type="button" id="clear-done">すべて削除</button>　' : ''}<button type="button" id="show-done">${showDone ? '隠す' : '表示'}</button></span></div>
+      ${showDone ? `<div class="group clip">${done.slice(0, 100).map(row).join('')}</div>` : ''}` : ''}`;
   $$('[data-tg]', view).forEach(b => b.onclick = async () => {
     const sw = b.closest('.sw');
     sw.classList.add('completing');
-    await new Promise(r => setTimeout(r, U.reduceMotion() ? 0 : 380));
+    await new Promise(r => setTimeout(r, 250));
     if (!sw.querySelector('.done')) await U.collapse(sw);
     toggleTodo(b.dataset.tg); render();
   });
   U.enableSwipe(view, {
     onRight: async (id, row) => { await U.collapse(row); toggleTodo(id); render(); },
-    onLeft: (id, row) => deleteWithUndo('todos', id, '締め切り', row),
+    onLeft: (id, row) => deleteWithUndo('todos', id, row),
   });
+  const sd = $('#show-done');
+  if (sd) sd.onclick = () => { showDone = !showDone; render(); };
   const cd = $('#clear-done');
   if (cd) cd.onclick = async () => {
-    if (await confirmBox('完了したものをすべて削除しますか？')) { S.get().todos = S.get().todos.filter(x => !x.done); S.save(); render(); }
+    if (await confirmBox(`完了した${done.length}件を削除しますか？`)) { S.get().todos = S.get().todos.filter(x => !x.done); S.save(); render(); }
   };
 }
 route(/^\/todo$/, renderTodoList);
@@ -688,32 +658,28 @@ route(/^\/todo\/(new|[\w]+)$/, id => {
   const t = isNew ? { id: S.uid(), title: '', due: todayStr(), cat: TODO_CATS[0], repeat: '', memo: '', done: false } : d.todos.find(x => x.id === id);
   if (!t) return location.replace('#/todo');
   const body = U.openSheet({
-    title: isNew ? '締め切りを追加' : '締め切り',
+    title: isNew ? '新しい締め切り' : '締め切り',
+    save: { label: isNew ? '追加' : '保存', form: 'f' },
     onClose: () => backToList('/todo'),
     html: `
-    <form class="form" id="f">
-      <label class="field"><span>やること <em>必須</em></span><input name="title" value="${esc(t.title)}" placeholder="例）〇〇社へ請求書を送る" required></label>
-      <div class="two">
-        <label class="field"><span>期限</span><input name="due" type="date" value="${esc(t.due)}"></label>
-        <label class="field"><span>くり返し</span><select name="repeat">${REPEATS.map(([v, l]) => `<option value="${v}" ${v === t.repeat ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <form id="f">
+      <div class="group">${field('件名', `<input name="title" value="${esc(t.title)}" placeholder="請求書を送る" required>`)}</div>
+      <div class="sh"></div>
+      <div class="group">
+        ${field('期限', `<input name="due" type="date" value="${esc(t.due)}">`)}
+        <div class="qd"><button type="button" data-q="0">今日</button><button type="button" data-q="1">明日</button><button type="button" data-q="b5">5営業日後</button><button type="button" data-q="eom">月末</button><button type="button" data-q="nm10">翌月10日</button></div>
+        ${field('繰り返し', `<select name="repeat">${opts(REPEATS, t.repeat)}</select>`)}
+        ${field('種類', `<select name="cat">${opts(TODO_CATS.includes(t.cat) ? TODO_CATS : [t.cat, ...TODO_CATS], t.cat)}</select>`)}
       </div>
-      <div class="quickdue">
-        <button type="button" data-q="0">今日</button><button type="button" data-q="1">明日</button>
-        <button type="button" data-q="b5">5営業日後</button><button type="button" data-q="eom">月末</button><button type="button" data-q="nm10">翌月10日</button>
-      </div>
-      <div class="field"><span>種類</span><div class="chips">${TODO_CATS.map(c => `<label><input type="radio" name="cat" value="${c}" ${c === t.cat ? 'checked' : ''}><span>${c}</span></label>`).join('')}</div></div>
-      <label class="field"><span>メモ</span><textarea name="memo" rows="3">${esc(t.memo)}</textarea></label>
-      <div class="actions">
-        ${isNew ? '' : '<button type="button" class="btn danger ghost" id="del">削除</button>'}
-        ${isNew ? '' : `<button type="button" class="btn ghost" id="tg">${t.done ? '未完了に戻す' : '完了にする'}</button>`}
-        <button class="btn primary">保存</button>
-      </div>
-    </form>`,
+      <div class="sh"></div>
+      <div class="group"><label class="f col"><textarea name="memo" rows="3" placeholder="メモ">${esc(t.memo)}</textarea></label></div>
+    </form>
+    ${isNew ? '' : `<div class="sh"></div>${actGroup([actBtn('tg', t.done ? '未完了に戻す' : '完了にする')])}<div class="sh"></div>${actGroup([actBtn('del', '削除', true)])}`}`,
   });
   const f = $('#f', body);
   const titles = U.rank(d.todos.filter(x => x.id !== t.id), x => x.title, x => x.due || '');
-  U.autocomplete(f.title, q => titles(q).map(e => ({ ...e, sub: `${e.last.cat}${e.last.repeat ? '・' + REPEATS.find(r => r[0] === e.last.repeat)[1] : ''}` })), e => {
-    checkRadio(f, 'cat', e.last.cat);
+  U.autocomplete(f.title, q => titles(q).map(e => ({ ...e, sub: [e.last.cat, e.last.repeat && repeatLabel(e.last.repeat)].filter(Boolean).join('・') })), e => {
+    f.cat.value = e.last.cat;
     if (e.last.repeat && !f.repeat.value) f.repeat.value = e.last.repeat;
   });
   if (isNew) setTimeout(() => f.title.focus(), 300);
@@ -725,18 +691,15 @@ route(/^\/todo\/(new|[\w]+)$/, id => {
     else if (q === 'nm10') r = new Date(now.getFullYear(), now.getMonth() + 1, 10);
     else r = J.addDays(now, Number(q));
     f.due.value = J.ymd(r);
-    f.due.classList.remove('pulse'); void f.due.offsetWidth; f.due.classList.add('pulse');
   });
   f.onsubmit = e => {
     e.preventDefault();
-    const fd = Object.fromEntries(new FormData(f));
-    S.upsert('todos', { ...t, ...fd });
-    flashId = t.id;
+    S.upsert('todos', { ...t, ...Object.fromEntries(new FormData(f)) });
     U.closeSheet();
     toast('保存しました');
   };
   if (!isNew) {
-    $('#del', body).onclick = () => { U.closeSheet(); deleteWithUndo('todos', t.id, '締め切り'); };
+    $('#del', body).onclick = () => { U.closeSheet(); deleteWithUndo('todos', t.id); };
     $('#tg', body).onclick = () => { toggleTodo(t.id); U.closeSheet(); };
   }
 });
@@ -759,11 +722,11 @@ async function resizeImage(file, max = 1600) {
 async function fillThumbs() {
   for (const img of $$('img[data-photo]', view)) {
     const b = await S.getPhoto(img.dataset.photo).catch(() => null);
-    if (b) { img.src = URL.createObjectURL(b); img.hidden = false; img.previousElementSibling?.remove(); }
+    if (b) img.src = URL.createObjectURL(b);
   }
 }
 function renderExpList() {
-  setHeader('経費'); setTab('exp');
+  setHeader('経費', { action: { label: '追加', href: '#/exp/new' } }); setTab('exp');
   const items = S.get().expenses.filter(e => e.date.startsWith(expMonth)).sort((a, b) => b.date.localeCompare(a.date));
   const total = items.reduce((s, e) => s + e.amount, 0);
   const byCat = {};
@@ -772,29 +735,27 @@ function renderExpList() {
   const tatekae = items.filter(e => e.pay === '立替（自分のお金）').reduce((s, e) => s + e.amount, 0);
   view.innerHTML = `
     ${monthNav(expMonth)}
-    <section class="card">
-      <div class="total">¥<span id="exp-total">${J.yen(total)}</span><small>${items.length}件</small></div>
-      ${tatekae ? `<p class="sub">うち立替（精算してもらう額）：<b>¥${J.yen(tatekae)}</b></p>` : ''}
-      ${cats.length ? `<div class="bars">${cats.map(([c, v], i) => `
-        <div class="bar"><span>${esc(c)}</span><i style="--w:${Math.max(2, v / cats[0][1] * 100)}%;--i:${i}"></i><b>¥${J.yen(v)}</b></div>`).join('')}</div>` : ''}
-      <div class="row end"><button type="button" class="btn ghost sm" id="csv" ${items.length ? '' : 'disabled'}>${icon('down')}CSVで書き出す</button></div>
-    </section>
-    ${items.length ? `<p class="hint swipe-hint">→ 右へスワイプで今日の日付でコピー　← 左へスワイプで削除</p>` : ''}
-    ${items.length ? items.map(e => U.swipeRow(`
-      <a class="item exp" href="#/exp/${e.id}">
-        ${e.photo ? `<div class="noimg skel"></div><img data-photo="${e.photo}" alt="" hidden>` : `<div class="noimg">${icon('yen')}</div>`}
-        <div class="item-main"><div class="meta">${md(e.date)}　<span class="tag">${esc(e.cat)}</span></div>
-        <div class="ttl">${esc(e.payee || e.memo || '（支払先なし）')}</div>${e.payee && e.memo ? `<div class="from">${esc(e.memo)}</div>` : ''}</div>
-        <b class="amt">¥${J.yen(e.amount)}</b>
+    <div class="sh"></div>
+    <div class="group">
+      <div class="r total-r"><span class="main">合計（${items.length}件）</span><span class="v num">¥${J.yen(total)}</span></div>
+      ${cats.map(([c, v]) => `<div class="r"><span class="main">${esc(c)}</span><span class="v num">¥${J.yen(v)}</span></div>`).join('')}
+      ${tatekae ? `<div class="r"><span class="main">うち立替</span><span class="v num">¥${J.yen(tatekae)}</span></div>` : ''}
+    </div>
+    ${items.length ? `<div class="sh"><span>明細</span><button type="button" id="csv">CSVで書き出す</button></div>
+    <div class="group clip">${items.map(e => U.swipeRow(`
+      <a class="r" href="#/exp/${e.id}">
+        ${e.photo ? `<img class="thumb" data-photo="${e.photo}" alt="">` : ''}
+        <div class="main"><div class="t">${esc(e.payee || e.memo || e.cat)}</div>
+        <div class="s">${esc([md(e.date), e.cat, e.payee && e.memo].filter(Boolean).join('・'))}</div></div>
+        <span class="v strong num">¥${J.yen(e.amount)}</span>
       </a>`, {
-        id: e.id, cls: flashCls(e.id),
-        right: { label: '⧉ 今日でコピー', cls: 'info' },
-        left: { label: '削除', cls: 'del' },
-      })).join('') : '<p class="empty big">この月の経費はありません</p>'}
-    <a class="fab" href="#/exp/new" aria-label="経費を記録">＋</a>`;
-  U.countUp($('#exp-total'), total, J.yen);
-  $$('[data-month]', view).forEach(b => b.onclick = () => { expMonth = b.dataset.month; render(); U.enter(view); });
-  $('#csv').onclick = () => {
+      id: e.id,
+      right: { label: '今日の日付でコピー', cls: 'info' },
+      left: { label: '削除', cls: 'del' },
+    })).join('')}</div>` : '<p class="empty">この月の経費はありません</p>'}`;
+  $$('[data-month]', view).forEach(b => b.onclick = () => { expMonth = b.dataset.month; render(); });
+  const csv = $('#csv');
+  if (csv) csv.onclick = () => {
     const rows = [['日付', '勘定科目', '支払先', '内容', '支払方法', '金額', '写真']];
     items.slice().reverse().forEach(e => rows.push([e.date.replace(/-/g, '/'), e.cat, e.payee, e.memo, e.pay, e.amount, e.photo ? 'あり' : '']));
     rows.push(['', '', '', '', '合計', total, '']);
@@ -803,14 +764,13 @@ function renderExpList() {
   U.enableSwipe(view, {
     onRight: id => {
       const src = S.get().expenses.find(x => x.id === id);
-      const copyItem = { ...src, id: S.uid(), date: todayStr(), photo: '' };
-      S.upsert('expenses', copyItem);
+      const c = { ...src, id: S.uid(), date: todayStr(), photo: '' };
+      S.upsert('expenses', c);
       expMonth = ymKey(new Date());
-      flashId = copyItem.id;
       render();
-      toast("今日の日付でコピーしました", { label: '元に戻す', fn: () => { S.remove('expenses', copyItem.id); render(); } });
+      toast('今日の日付でコピーしました', { label: '取り消す', fn: () => { S.remove('expenses', c.id); render(); } });
     },
-    onLeft: (id, row) => deleteWithUndo('expenses', id, '経費', row, item => { if (item.photo) S.delPhoto(item.photo); }),
+    onLeft: (id, row) => deleteWithUndo('expenses', id, row, item => { if (item.photo) S.delPhoto(item.photo); }),
   });
   fillThumbs();
 }
@@ -824,54 +784,55 @@ route(/^\/exp\/(new|[\w]+)$/, id => {
   let newPhoto = null;
   let removePhoto = false;
   const body = U.openSheet({
-    title: isNew ? '経費を記録' : '経費',
+    title: isNew ? '新しい経費' : '経費',
+    save: { label: isNew ? '追加' : '保存', form: 'f' },
     onClose: () => backToList('/exp'),
     html: `
-    <form class="form" id="f">
-      <label class="photo" id="ph">
-        <input type="file" accept="image/*" id="file" hidden>
-        <img id="pv" alt="レシートの写真" hidden>
-        <span id="ph-l">${icon('camera')}レシートを撮る・選ぶ</span>
-      </label>
-      <button type="button" class="btn ghost sm" id="rmph" ${e0.photo ? '' : 'hidden'}>写真を外す</button>
-      <div class="two">
-        <label class="field"><span>日付</span><input name="date" type="date" value="${esc(e0.date)}" required></label>
-        <label class="field"><span>金額（税込） <em>必須</em></span><input name="amount" inputmode="numeric" value="${esc(e0.amount)}" placeholder="例）1280" required autocomplete="off"></label>
+    <div class="photo-box" id="pbox" hidden><img id="pv" alt="レシートの写真"></div>
+    <form id="f">
+      <div class="group">
+        ${field('日付', `<input name="date" type="date" value="${esc(e0.date)}" required>`)}
+        ${field('金額', `<input name="amount" inputmode="numeric" value="${esc(e0.amount)}" placeholder="0" required autocomplete="off">`, '円')}
+        ${field('支払先', `<input name="payee" value="${esc(e0.payee)}" placeholder="JR東日本">`)}
+        ${field('勘定科目', `<select name="cat">${opts(EXP_CATS.includes(e0.cat) ? EXP_CATS : [e0.cat, ...EXP_CATS], e0.cat)}</select>`)}
+        ${field('内容', `<input name="memo" value="${esc(e0.memo)}" placeholder="新宿⇔品川">`)}
+        ${field('支払方法', `<select name="pay">${opts(PAYS, e0.pay)}</select>`)}
       </div>
-      <label class="field"><span>支払先</span><input name="payee" value="${esc(e0.payee)}" placeholder="例）JR東日本、文具店"></label>
-      <div class="field"><span>勘定科目</span><div class="chips">${EXP_CATS.map(c => `<label><input type="radio" name="cat" value="${c}" ${c === e0.cat ? 'checked' : ''}><span>${c}</span></label>`).join('')}</div></div>
-      <label class="field"><span>内容</span><input name="memo" value="${esc(e0.memo)}" placeholder="例）〇〇社訪問 新宿⇔品川"></label>
-      <label class="field"><span>支払方法</span><select name="pay">${PAYS.map(p => `<option ${p === e0.pay ? 'selected' : ''}>${p}</option>`).join('')}</select></label>
-      <div class="actions">
-        ${isNew ? '' : '<button type="button" class="btn danger ghost" id="del">削除</button>'}
-        <button class="btn primary">保存</button>
-      </div>
-    </form>`,
+    </form>
+    <div class="sh"></div>
+    <div class="group">
+      <label class="r act" style="cursor:pointer"><span id="ph-l">${e0.photo ? '写真を変更' : 'レシートを撮影・選択'}</span><input type="file" accept="image/*" id="file" hidden></label>
+      <button type="button" class="r act danger" id="rmph" ${e0.photo ? '' : 'hidden'}>写真を削除</button>
+    </div>
+    ${isNew ? '' : `<div class="sh"></div>${actGroup([actBtn('del', 'この経費を削除', true)])}`}`,
   });
   const f = $('#f', body);
   const payees = U.rank(d.expenses.filter(x => x.id !== e0.id), x => x.payee, x => x.date);
-  U.autocomplete(f.payee, q => payees(q).map(e => ({ ...e, sub: `前回：${e.last.cat}・¥${J.yen(e.last.amount)}${e.last.memo ? '・' + e.last.memo : ''}` })), e => {
-    checkRadio(f, 'cat', e.last.cat);
+  U.autocomplete(f.payee, q => payees(q).map(e => ({ ...e, sub: [e.last.cat, `¥${J.yen(e.last.amount)}`, e.last.memo].filter(Boolean).join('・') })), e => {
+    f.cat.value = e.last.cat;
     f.pay.value = e.last.pay;
     if (!f.memo.value) f.memo.value = e.last.memo || '';
     if (!f.amount.value) f.amount.value = e.last.amount;
-    toast('前回の内容を入れました。金額を確かめてください');
   });
-  const pv = $('#pv', body);
-  if (e0.photo) S.getPhoto(e0.photo).then(b => { if (b) { pv.src = URL.createObjectURL(b); pv.hidden = false; $('#ph-l', body).hidden = true; } });
+  const pv = $('#pv', body), pbox = $('#pbox', body);
+  const showPhoto = blob => { pv.src = URL.createObjectURL(blob); pbox.hidden = false; $('#ph-l', body).textContent = '写真を変更'; $('#rmph', body).hidden = false; };
+  if (e0.photo) S.getPhoto(e0.photo).then(b => { if (b) showPhoto(b); });
   $('#file', body).onchange = async ev => {
     const file = ev.target.files[0];
     if (!file) return;
     newPhoto = await resizeImage(file);
     removePhoto = false;
-    pv.src = URL.createObjectURL(newPhoto); pv.hidden = false; $('#ph-l', body).hidden = true; $('#rmph', body).hidden = false;
+    showPhoto(newPhoto);
   };
-  $('#rmph', body).onclick = () => { newPhoto = null; removePhoto = true; pv.hidden = true; $('#ph-l', body).hidden = false; $('#rmph', body).hidden = true; };
+  $('#rmph', body).onclick = () => {
+    newPhoto = null; removePhoto = true;
+    pbox.hidden = true; $('#rmph', body).hidden = true; $('#ph-l', body).textContent = 'レシートを撮影・選択';
+  };
   f.onsubmit = async ev => {
     ev.preventDefault();
     const fd = Object.fromEntries(new FormData(f));
     const amount = Math.round(num(fd.amount));
-    if (!Number.isFinite(amount)) { toast('金額を数字で入れてください'); return; }
+    if (!Number.isFinite(amount)) { toast('金額を数字で入力してください'); return; }
     const item = { ...e0, ...fd, amount };
     if (newPhoto) {
       if (e0.photo) await S.delPhoto(e0.photo);
@@ -880,13 +841,12 @@ route(/^\/exp\/(new|[\w]+)$/, id => {
     } else if (removePhoto && e0.photo) { await S.delPhoto(e0.photo); item.photo = ''; }
     S.upsert('expenses', item);
     expMonth = item.date.slice(0, 7);
-    flashId = item.id;
     U.closeSheet();
-    toast('経費を保存しました');
+    toast('保存しました');
   };
   if (!isNew) $('#del', body).onclick = () => {
     U.closeSheet();
-    deleteWithUndo('expenses', e0.id, '経費', null, item => { if (item.photo) S.delPhoto(item.photo); });
+    deleteWithUndo('expenses', e0.id, null, item => { if (item.photo) S.delPhoto(item.photo); });
   };
 });
 
@@ -901,7 +861,7 @@ function workOf(r) {
   return Math.max(0, w - (Number(r.brk) || 0));
 }
 route(/^\/attend$/, () => {
-  setHeader('勤怠', '/home'); setTab('home');
+  setHeader('勤怠', { back: '/home', backLabel: 'ホーム' }); setTab('home');
   const d = S.get();
   const std = (Number(d.settings.stdHours) || 8) * 60;
   const [y, m] = attMonth.split('-').map(Number);
@@ -915,58 +875,60 @@ route(/^\/attend$/, () => {
     const w = workOf(r);
     const ot = w != null ? Math.max(0, w - std) : null;
     if (w != null) { sumW += w; sumO += ot; cnt++; }
-    const off = !J.isBusinessDay(dt);
-    rows.push(`<tr class="${off ? 'off' : ''} ${key === todayStr() ? 'now' : ''} ${flashId === key ? 'flash' : ''}" data-day="${key}">
-      <td>${i}<small>${J.WEEK[dt.getDay()]}</small></td><td>${r?.in || ''}</td><td>${r?.out || ''}</td>
-      <td>${r && (r.in || r.out) ? fmtMin(Number(r.brk) || 0) : ''}</td><td>${w != null ? fmtMin(w) : ''}</td><td>${ot ? fmtMin(ot) : ''}</td></tr>`);
+    rows.push(`<tr class="${J.isBusinessDay(dt) ? '' : 'off'} ${key === todayStr() ? 'now' : ''}" data-day="${key}">
+      <td>${i}<small>${J.WEEK[dt.getDay()]}</small></td><td>${hm(r?.in)}</td><td>${hm(r?.out)}</td>
+      <td>${r && r.in && r.out ? fmtMin(Number(r.brk) || 0) : ''}</td><td>${fmtMin(w)}</td><td>${ot ? fmtMin(ot) : ''}</td></tr>`);
   }
   view.innerHTML = `
     ${monthNav(attMonth)}
-    <section class="card stats">
-      <div><small>出勤日数</small><b>${cnt}日</b></div>
-      <div><small>実働合計</small><b>${fmtMin(sumW)}</b></div>
-      <div><small>残業合計</small><b>${fmtMin(sumO)}</b></div>
-    </section>
-    <p class="hint">日付の行をタップすると、時刻を直せます。残業は 1日 ${d.settings.stdHours}時間 をこえた分です（設定で変更できます）。</p>
-    <table class="tbl att"><thead><tr><th>日</th><th>出勤</th><th>退勤</th><th>休憩</th><th>実働</th><th>残業</th></tr></thead><tbody>${rows.join('')}</tbody></table>
-    <div class="row end"><button type="button" class="btn ghost sm" id="csv">${icon('down')}CSVで書き出す</button></div>`;
-  $$('[data-month]', view).forEach(b => b.onclick = () => { attMonth = b.dataset.month; render(); U.enter(view); });
+    <div class="sh"></div>
+    <div class="group stats">
+      <div><small>出勤</small><b>${cnt}日</b></div>
+      <div><small>実働</small><b>${fmtMin(sumW) || '0:00'}</b></div>
+      <div><small>残業</small><b>${fmtMin(sumO) || '0:00'}</b></div>
+    </div>
+    <div class="sh"><span>日別</span><button type="button" id="csv">CSVで書き出す</button></div>
+    <div class="group clip"><table class="tbl att"><thead><tr><th>日</th><th>出勤</th><th>退勤</th><th>休憩</th><th>実働</th><th>残業</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>
+    <p class="foot">行をタップすると修正できます。残業は1日${d.settings.stdHours}時間を超えた分です。</p>`;
+  $$('[data-month]', view).forEach(b => b.onclick = () => { attMonth = b.dataset.month; render(); });
   $$('tr[data-day]', view).forEach(tr => tr.onclick = () => {
     const key = tr.dataset.day;
     const r = d.attend[key] || {};
+    const dt = J.parseYmd(key);
     const body = U.openSheet({
-      title: dateLong(J.parseYmd(key)) + (J.holidayName(J.parseYmd(key)) ? `・${J.holidayName(J.parseYmd(key))}` : ''),
-      html: `<form class="form" id="af">
-        <div class="two"><label class="field"><span>出勤</span><input type="time" name="in" value="${esc(r.in || '')}"></label><label class="field"><span>退勤</span><input type="time" name="out" value="${esc(r.out || '')}"></label></div>
-        <div class="quickdue"><button type="button" data-t="9:00-18:00">9:00〜18:00</button><button type="button" data-t="8:30-17:30">8:30〜17:30</button><button type="button" data-t="10:00-19:00">10:00〜19:00</button></div>
-        <div class="two"><label class="field"><span>休憩（分）</span><input name="brk" inputmode="numeric" value="${esc(r.brk ?? d.settings.brkDefault)}"></label><label class="field"><span>メモ</span><input name="note" value="${esc(r.note || '')}" placeholder="例）有給、直行"></label></div>
-        <div class="actions"><button type="button" class="btn danger ghost" id="aclear">消す</button><button class="btn primary">保存</button></div>
-      </form>`,
+      title: dateLong(dt),
+      save: { label: '保存', form: 'af' },
+      html: `<form id="af">
+        <div class="group">
+          ${field('出勤', `<input type="time" name="in" value="${esc(r.in || '')}">`)}
+          ${field('退勤', `<input type="time" name="out" value="${esc(r.out || '')}">`)}
+          <div class="qd"><button type="button" data-t="09:00-18:00">9:00–18:00</button><button type="button" data-t="08:30-17:30">8:30–17:30</button><button type="button" data-t="10:00-19:00">10:00–19:00</button></div>
+          ${field('休憩', `<input name="brk" inputmode="numeric" value="${esc(r.brk ?? d.settings.brkDefault)}">`, '分')}
+          ${field('メモ', `<input name="note" value="${esc(r.note || '')}" placeholder="有給、直行など">`)}
+        </div>
+      </form>
+      ${d.attend[key] ? `<div class="sh"></div>${actGroup([actBtn('aclear', 'この日の記録を削除', true)])}` : ''}`,
     });
     const f = $('#af', body);
-    $$('[data-t]', body).forEach(b => b.onclick = () => {
-      const [a, z] = b.dataset.t.split('-');
-      f.in.value = a.padStart(5, '0'); f.out.value = z.padStart(5, '0');
-    });
-    const done = () => { flashId = key; U.closeSheet(); render(); };
-    $('#aclear', body).onclick = () => {
+    $$('[data-t]', body).forEach(b => b.onclick = () => { [f.in.value, f.out.value] = b.dataset.t.split('-'); });
+    const ac = $('#aclear', body);
+    if (ac) ac.onclick = () => {
       const old = d.attend[key];
-      delete d.attend[key]; S.save(); done();
-      if (old) toast('この日の記録を消しました', { label: '元に戻す', fn: () => { d.attend[key] = old; S.save(); render(); } });
+      delete d.attend[key]; S.save(); U.closeSheet(); render();
+      toast('削除しました', { label: '取り消す', fn: () => { d.attend[key] = old; S.save(); render(); } });
     };
     f.onsubmit = e => {
       e.preventDefault();
       if (!f.in.value && !f.out.value && !f.note.value) delete d.attend[key];
       else d.attend[key] = { in: f.in.value, out: f.out.value, brk: Number(num(f.brk.value)) || 0, note: f.note.value };
-      S.save(); done();
-      toast('保存しました');
+      S.save(); U.closeSheet(); render();
     };
   });
   $('#csv').onclick = () => {
     const out = [['日付', '曜日', '出勤', '退勤', '休憩(分)', '実働', '残業', 'メモ']];
     for (let i = 1; i <= days; i++) {
       const dt = new Date(y, m - 1, i), key = J.ymd(dt), r = d.attend[key] || {}, w = workOf(r);
-      out.push([key.replace(/-/g, '/'), J.WEEK[dt.getDay()] + (J.holidayName(dt) ? '・祝' : ''), r.in || '', r.out || '', r.in ? (r.brk ?? '') : '', w != null ? fmtMin(w) : '', w != null && w > std ? fmtMin(w - std) : '', r.note || '']);
+      out.push([key.replace(/-/g, '/'), J.WEEK[dt.getDay()] + (J.holidayName(dt) ? '・祝' : ''), r.in || '', r.out || '', r.in ? (r.brk ?? '') : '', fmtMin(w), w != null && w > std ? fmtMin(w - std) : '', r.note || '']);
     }
     out.push(['合計', '', '', '', '', fmtMin(sumW), fmtMin(sumO), `出勤${cnt}日`]);
     downloadFile(`勤怠_${attMonth}.csv`, csvBlob(out));
@@ -977,54 +939,56 @@ route(/^\/attend$/, () => {
 // 設定
 // =========================================================
 route(/^\/settings$/, () => {
-  setHeader('設定', '/home'); setTab('home');
+  setHeader('設定', { back: '/home', backLabel: 'ホーム' }); setTab('home');
   const st = S.get().settings;
   view.innerHTML = `
-    <form class="card form" id="sf">
-      <h2>基本</h2>
-      <label class="field"><span>自分の名前（伝言の「受けた人」に入ります）</span><input name="name" value="${esc(st.name)}" autocomplete="off"></label>
-      <div class="two">
-        <label class="field"><span>1日の所定労働時間</span><input name="stdHours" inputmode="decimal" value="${esc(st.stdHours)}"></label>
-        <label class="field"><span>ふだんの休憩（分）</span><input name="brkDefault" inputmode="numeric" value="${esc(st.brkDefault)}"></label>
-      </div>
-      <div class="actions"><button class="btn primary">保存</button></div>
+    <div class="sh">基本</div>
+    <form class="group" id="sf">
+      ${field('名前', `<input name="name" value="${esc(st.name)}" placeholder="伝言の受付者に入ります" autocomplete="off">`)}
+      ${field('所定労働時間', `<input name="stdHours" inputmode="decimal" value="${esc(st.stdHours)}">`, '時間')}
+      ${field('休憩', `<input name="brkDefault" inputmode="numeric" value="${esc(st.brkDefault)}">`, '分')}
     </form>
-    <section class="card">
-      <h2>バックアップ</h2>
-      <p class="sub">データはこの端末の中だけに保存されています。機種変更や念のための保存に、ファイルへ書き出してください。</p>
-      <div class="row"><button type="button" class="btn" id="exp">${icon('down')}書き出す</button>
-      <label class="btn ghost">${icon('up')}読み込む<input type="file" accept=".json,application/json" id="imp" hidden></label></div>
-    </section>
-    <section class="card">
-      <h2>すべて消す</h2>
-      <p class="sub">伝言・締め切り・経費・勤怠・写真をすべて削除します。元に戻せません。</p>
-      <button type="button" class="btn danger" id="wipe">すべてのデータを削除</button>
-    </section>
-    <p class="hint center">事務の道具箱 v1.1 ／ データは外部に送信されません</p>`;
-  $('#sf').onsubmit = e => {
-    e.preventDefault();
-    const fd = Object.fromEntries(new FormData(e.target));
+    <div class="sh">データ</div>
+    <div class="group">
+      ${actBtn('exp', 'バックアップを書き出す')}
+      <label class="r act" style="cursor:pointer">バックアップから読み込む<input type="file" accept=".json,application/json" id="imp" hidden></label>
+    </div>
+    <p class="foot">データはこの端末の中だけに保存されています。機種変更の前に書き出してください。</p>
+    ${isStandalone ? '' : `<div class="sh">ホーム画面に追加</div>
+    <div class="group note"><p>${isIOS
+      ? 'Safari の共有ボタンから「ホーム画面に追加」を選ぶと、アプリとして使えます。'
+      : 'ブラウザのメニューから「ホーム画面に追加」または「アプリをインストール」を選ぶと、アプリとして使えます。'}</p>
+      ${deferredInstall ? '<button type="button" class="btn" id="install">インストール</button>' : ''}</div>`}
+    <div class="sh"></div>
+    <div class="group">${actBtn('wipe', 'すべてのデータを削除', true)}</div>
+    <p class="foot">バージョン ${VERSION}</p>`;
+  const sf = $('#sf');
+  sf.addEventListener('change', () => {
+    const fd = Object.fromEntries(new FormData(sf));
     Object.assign(st, { name: fd.name, stdHours: Number(num(fd.stdHours)) || 8, brkDefault: Number(num(fd.brkDefault)) || 0 });
-    S.save(); toast('設定を保存しました');
-  };
+    S.save();
+  });
+  sf.onsubmit = e => { e.preventDefault(); document.activeElement.blur(); };
   $('#exp').onclick = async () => {
     const obj = await S.exportAll();
-    downloadFile(`事務の道具箱_バックアップ_${todayStr()}.json`, new Blob([JSON.stringify(obj)], { type: 'application/json' }));
+    downloadFile(`事務の道具箱_${todayStr()}.json`, new Blob([JSON.stringify(obj)], { type: 'application/json' }));
   };
   $('#imp').onchange = async e => {
     const f = e.target.files[0];
     if (!f) return;
-    if (!await confirmBox('今のデータを、このバックアップの内容に置きかえますか？', '読み込む')) return;
+    if (!await confirmBox('今のデータをバックアップの内容で置き換えますか？', '置き換える')) return;
     try { await S.importAll(JSON.parse(await f.text())); toast('読み込みました'); go('/home'); }
     catch (err) { toast(err.message || '読み込めませんでした'); }
   };
+  const ib = $('#install');
+  if (ib) ib.onclick = async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; render(); };
   $('#wipe').onclick = async () => {
-    if (await confirmBox('本当にすべてのデータを削除しますか？元に戻せません。')) { await S.wipe(); toast('削除しました'); go('/home'); }
+    if (await confirmBox('すべてのデータを削除します。元に戻せません。')) { await S.wipe(); toast('削除しました'); go('/home'); }
   };
 });
 
 // ---------- 起動 ----------
-render(true);
+render();
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('./sw.js');
 }

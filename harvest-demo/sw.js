@@ -1,9 +1,9 @@
 // オフラインでも開けるように、アプリの部品を端末に保存しておく。
 // 中身を更新したら VERSION を上げる。
-const VERSION = 'harvest-demo-v2';
+const VERSION = 'harvest-demo-v3';
 const FILES = [
   './', './index.html', './manifest.webmanifest',
-  './js/demo-store.js', '../harvest/css/style.css', '../harvest/js/app.js', '../harvest/js/jp.js', '../harvest/js/ui.js',
+  './js/demo-store.js', '../harvest/css/style.css', '../harvest/js/app.js', '../harvest/js/jp.js', '../harvest/js/ui.js', '../harvest/js/leaflet.js', '../harvest/css/leaflet.css',
   '../harvest/icons/icon-192.png', '../harvest/icons/icon-512.png', '../harvest/icons/apple-touch-icon.png',
 ];
 self.addEventListener('install', e => {

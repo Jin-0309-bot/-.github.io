@@ -7,7 +7,7 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const view = $('#view');
-const VERSION = '1.2';
+const VERSION = '1.3';
 
 // ---------- 共通 ----------
 function confirmBox(msg, ok = '削除') {
@@ -129,20 +129,18 @@ route(/^\/home$/, () => {
   const d = S.get();
   const t = today();
   const hol = J.holidayName(t);
-  const rec = d.attend[todayStr()] || {};
+  const day = homeDay || todayStr();
+  const rec = d.attend[day] || {};
   const openMemos = d.memos.filter(m => !m.done).length;
   const urgent = d.todos.filter(x => !x.done && x.due && dueInfo(x).days <= 3).sort((a, b) => a.due.localeCompare(b.due));
   const ym = ymKey(t);
   const monthTotal = d.expenses.filter(e => e.date.startsWith(ym)).reduce((s, e) => s + e.amount, 0);
 
-  let status, btn = '';
-  if (!rec.in) { status = '未出勤'; btn = '<button type="button" class="btn" data-punch="in">出勤</button>'; }
-  else if (!rec.out) { status = `出勤 ${hm(rec.in)}`; btn = '<button type="button" class="btn" data-punch="out">退勤</button>'; }
-  else {
-    const w = workOf(rec);
-    status = `${hm(rec.in)} – ${hm(rec.out)}`;
-    btn = `<span class="v">実働 ${fmtMin(w)}</span>`;
-  }
+  const attStatus = r => {
+    if (!r.in && !r.out) return '未記録';
+    const w = workOf(r);
+    return w != null ? `記録済み・実働 ${fmtMin(w)}` : '記録済み';
+  };
 
   view.innerHTML = `
     <div class="today">
@@ -150,11 +148,15 @@ route(/^\/home$/, () => {
       <div class="w">${t.getFullYear()}年・${J.toWareki(t).text}${hol ? `　<span class="hol">${esc(hol)}</span>` : ''}</div>
     </div>
 
-    <div class="sh">今日の勤怠</div>
-    <div class="group">
-      <div class="r"><div class="main num">${status}</div>${btn}</div>
-      <a class="r nav" href="#/attend"><div class="main">今月の記録</div></a>
-    </div>
+    <div class="sh">勤怠</div>
+    <form class="group" id="att">
+      ${field('日付', `<input type="date" name="day" value="${day}" required>`)}
+      <div class="f"><span>出勤</span><input type="time" name="in" value="${esc(rec.in || '')}" aria-label="出勤時刻"><button type="button" class="btn sub sm" data-now="in">現在時刻を入力</button></div>
+      <div class="f"><span>退勤</span><input type="time" name="out" value="${esc(rec.out || '')}" aria-label="退勤時刻"><button type="button" class="btn sub sm" data-now="out">現在時刻を入力</button></div>
+      ${field('休憩', `<input name="brk" inputmode="numeric" value="${esc(rec.brk ?? d.settings.brkDefault)}">`, '分')}
+      <div class="r"><span class="main s" id="att-st">${attStatus(rec)}</span><button class="btn" id="att-save" disabled>記録する</button></div>
+    </form>
+    <div class="group" style="margin-top:8px"><a class="r nav" href="#/attend"><div class="main">今月の記録</div></a></div>
 
     <div class="sh">一覧</div>
     <div class="group">
@@ -168,16 +170,27 @@ route(/^\/home$/, () => {
       <a class="r" href="#/todo/${x.id}"><div class="main t">${esc(x.title)}</div><span class="v ${i.warn ? 'warn' : ''}">${i.label}</span></a>`; }).join('')}
     </div>` : ''}`;
 
-  $$('[data-punch]', view).forEach(b => b.onclick = () => {
-    const key = todayStr();
-    const r = { ...(S.get().attend[key] || {}) };
-    if (b.dataset.punch === 'in') { r.in = nowHM(); toast(`出勤 ${hm(r.in)}`); }
-    else { r.out = nowHM(); if (r.brk == null) r.brk = S.get().settings.brkDefault; toast(`退勤 ${hm(r.out)}`); }
-    S.get().attend[key] = r;
+  // 勤怠：時刻を入れてから「記録する」で保存（ワンタップでは記録しない）
+  const af = $('#att');
+  const st = $('#att-st'), sv = $('#att-save');
+  const dirty = () => { sv.disabled = false; st.textContent = '未保存の変更があります'; st.classList.add('warn-t'); };
+  ['in', 'out', 'brk'].forEach(n => af[n].addEventListener('input', dirty));
+  $$('[data-now]', af).forEach(b => b.onclick = () => { af[b.dataset.now].value = nowHM(); dirty(); });
+  af.day.addEventListener('change', () => { if (af.day.value) { homeDay = af.day.value; render(); } });
+  af.onsubmit = e => {
+    e.preventDefault();
+    const key = af.day.value;
+    if (!key) return;
+    const old = d.attend[key] || {};
+    if (!af.in.value && !af.out.value && !old.note) delete d.attend[key];
+    else d.attend[key] = { ...old, in: af.in.value, out: af.out.value, brk: Number(num(af.brk.value)) || 0 };
     S.save();
+    toast(`${md(key)}の勤怠を記録しました`);
+    homeDay = null;
     render();
-  });
+  };
 });
+let homeDay = null; // ホームで記録する日（ふだんは今日）
 let deferredInstall = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; });
 
@@ -900,8 +913,11 @@ route(/^\/attend$/, () => {
       save: { label: '保存', form: 'af' },
       html: `<form id="af">
         <div class="group">
-          ${field('出勤', `<input type="time" name="in" value="${esc(r.in || '')}">`)}
-          ${field('退勤', `<input type="time" name="out" value="${esc(r.out || '')}">`)}
+          ${key === todayStr()
+            ? `<div class="f"><span>出勤</span><input type="time" name="in" value="${esc(r.in || '')}"><button type="button" class="btn sub sm" data-now="in">現在時刻を入力</button></div>
+          <div class="f"><span>退勤</span><input type="time" name="out" value="${esc(r.out || '')}"><button type="button" class="btn sub sm" data-now="out">現在時刻を入力</button></div>`
+            : `${field('出勤', `<input type="time" name="in" value="${esc(r.in || '')}">`)}
+          ${field('退勤', `<input type="time" name="out" value="${esc(r.out || '')}">`)}`}
           <div class="qd"><button type="button" data-t="09:00-18:00">9:00–18:00</button><button type="button" data-t="08:30-17:30">8:30–17:30</button><button type="button" data-t="10:00-19:00">10:00–19:00</button></div>
           ${field('休憩', `<input name="brk" inputmode="numeric" value="${esc(r.brk ?? d.settings.brkDefault)}">`, '分')}
           ${field('メモ', `<input name="note" value="${esc(r.note || '')}" placeholder="有給、直行など">`)}
@@ -911,6 +927,7 @@ route(/^\/attend$/, () => {
     });
     const f = $('#af', body);
     $$('[data-t]', body).forEach(b => b.onclick = () => { [f.in.value, f.out.value] = b.dataset.t.split('-'); });
+    $$('[data-now]', body).forEach(b => b.onclick = () => { f[b.dataset.now].value = nowHM(); });
     const ac = $('#aclear', body);
     if (ac) ac.onclick = () => {
       const old = d.attend[key];

@@ -113,6 +113,8 @@ button.r { width: 100%; border: 0; background: none; text-align: left; font-size
   font-size: 15px; font-weight: 600; cursor: pointer; white-space: nowrap;
 }
 .btn.sub { background: var(--fill); color: var(--accent); }
+.btn.sm { min-height: 30px; padding: 4px 12px; font-size: 13px; flex: none; }
+.warn-t { color: var(--danger) !important; }
 .btn:disabled { opacity: .4; }
 .btn:active { opacity: .7; }
 @media (prefers-color-scheme: dark) { .btn:not(.sub) { color: #000; } }

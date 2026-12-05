@@ -1,0 +1,61 @@
+rules_version = '2';
+// ハーヴェスト日報のデータを守るルール。
+// Firebase の「Firestore Database」→「ルール」に、この内容をそのまま貼って「公開」する。
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /companies/{cid} {
+      function signedIn() { return request.auth != null; }
+      function memberPath(u) { return /databases/$(database)/documents/companies/$(cid)/members/$(u); }
+      function invitePath() { return /databases/$(database)/documents/companies/$(cid)/secret/invite; }
+      function isMember() { return signedIn() && exists(memberPath(request.auth.uid)); }
+      function isAdmin() { return isMember() && get(memberPath(request.auth.uid)).data.role == 'admin'; }
+      // 自分の記録か（管理者はだれの分でも書ける）
+      function canWrite() { return isAdmin() || (isMember() && request.resource.data.staff == request.auth.uid); }
+      function canChange() { return isAdmin() || (isMember() && resource.data.staff == request.auth.uid && request.resource.data.staff == request.auth.uid); }
+      function canDelete() { return isAdmin() || (isMember() && resource.data.staff == request.auth.uid); }
+
+      // 会社：最初の1人が作り、管理者だけが変えられる
+      allow read: if isMember();
+      allow create: if signedIn() && request.resource.data.owner == request.auth.uid;
+      allow update: if isAdmin() && request.resource.data.owner == resource.data.owner;
+
+      // 招待コード：管理者だけが見られる
+      match /secret/{d} {
+        allow read, write: if isAdmin()
+          || (signedIn() && getAfter(/databases/$(database)/documents/companies/$(cid)).data.owner == request.auth.uid);
+      }
+
+      // 従業員：会社を作った人は管理者に、ほかの人は招待コードを入れて参加する
+      match /members/{uid} {
+        allow read: if isMember() || (signedIn() && uid == request.auth.uid);
+        allow create: if signedIn() && uid == request.auth.uid && (
+          (request.resource.data.role == 'admin'
+            && getAfter(/databases/$(database)/documents/companies/$(cid)).data.owner == request.auth.uid)
+          || (request.resource.data.role == 'driver'
+            && exists(invitePath())
+            && request.resource.data.code == get(invitePath()).data.code));
+        allow update: if isAdmin() || (uid == request.auth.uid && request.resource.data.role == resource.data.role);
+        allow delete: if isAdmin() && uid != request.auth.uid;
+      }
+
+      // 名簿：みんなが追加・修正でき、削除は管理者だけ
+      match /vehicles/{id} { allow read, create, update: if isMember(); allow delete: if isAdmin(); }
+      match /clients/{id} { allow read, create, update: if isMember(); allow delete: if isAdmin(); }
+      match /plants/{id} { allow read, create, update: if isMember(); allow delete: if isAdmin(); }
+
+      // 記録：自分の分だけ書ける（管理者は全員分）
+      match /jobs/{id} { allow read: if isMember(); allow create: if canWrite(); allow update: if canChange(); allow delete: if canDelete(); }
+      match /attend/{id} { allow read: if isMember(); allow create: if canWrite(); allow update: if canChange(); allow delete: if canDelete(); }
+      match /runs/{id} { allow read: if isMember(); allow create: if canWrite(); allow update: if canChange(); allow delete: if canDelete(); }
+      // アルコールチェックは1年間の保存が必要なので、削除は管理者だけ
+      match /alc/{id} { allow read: if isMember(); allow create: if canWrite(); allow update: if canChange(); allow delete: if isAdmin(); }
+
+      // 写真（小さくした画像を文字にして保存）
+      match /photos/{id} {
+        allow read: if isMember();
+        allow create, update: if isMember() && request.resource.data.data is string && request.resource.data.data.size() < 1000000;
+        allow delete: if isMember();
+      }
+    }
+  }
+}

@@ -7,7 +7,7 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const view = $('#view');
-const VERSION = '0.1（試用版）';
+const VERSION = '0.2';
 const APP = 'ハーヴェスト日報';
 
 // =========================================================
@@ -124,9 +124,9 @@ function prefGrouped(list, val, label) {
 
 /** 表示する人（2人以上いるときだけ出す） */
 let who = '';
-const whoId = () => (who && byId('staff', who) ? who : S.meId());
+const whoId = () => (S.isAdmin() && who && who !== '*' && byId('staff', who) ? who : S.meId());
 function whoPicker(all = false) {
-  if (D().staff.length < 2) return '';
+  if (!S.isAdmin() || D().staff.length < 2) return '';
   const cur = all && who === '*' ? '*' : whoId();
   return `<div class="group who">${field('表示する人', `<select id="who">${all ? `<option value="*" ${cur === '*' ? 'selected' : ''}>全員</option>` : ''}${staffOpts(cur)}</select>`)}</div>`;
 }
@@ -136,14 +136,17 @@ function bindWho() {
 }
 
 // ---------- 写真 ----------
-async function resizeImage(file, max = 1600) {
+// 写真は共有のため小さくする（1枚 約700KB まで）
+async function resizeImage(file, max = 1280) {
   const bmp = await createImageBitmap(file).catch(() => null);
   if (!bmp) return file;
   const s = Math.min(1, max / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas');
   c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-  return new Promise(r => c.toBlob(b => r(b || file), 'image/jpeg', 0.82));
+  const enc = q => new Promise(r => c.toBlob(b => r(b), 'image/jpeg', q));
+  for (const q of [0.72, 0.55, 0.4]) { const out = await enc(q); if (out && out.size < 700000) return out; }
+  return enc(0.3);
 }
 async function fillThumbs(root = view) {
   for (const img of $$('img[data-photo]', root)) {
@@ -189,8 +192,12 @@ let lastPage = '';
 function render() {
   U.closeSheet(true);
   let h = location.hash.replace(/^#/, '') || '/home';
-  if (!D().staff.length && h !== '/welcome') return location.replace('#/welcome');
-  if (D().staff.length && !S.me() && h !== '/whoami') return location.replace('#/whoami');
+  const st = S.getState();
+  if (st === 'loading') return renderLoading();
+  const open = ['/rules'];
+  if (st === 'signedOut' && !['/login', '/signup', '/reset', ...open].includes(h)) return location.replace('#/login');
+  if (st === 'noMember' && !['/join', ...open].includes(h)) return location.replace('#/join');
+  if (st === 'ready' && ['/login', '/signup', '/reset', '/join'].includes(h)) return location.replace('#/home');
   const page = h.replace(/^\/(day|alc|attend|master)\/.+$/, '/$1');
   if (page !== lastPage) window.scrollTo(0, 0);
   lastPage = page;
@@ -212,49 +219,109 @@ function backTo(path) {
 }
 
 // =========================================================
-// はじめて使うとき
+// ログイン・参加
 // =========================================================
-route(/^\/welcome$/, () => {
+function renderLoading() {
+  setHeader(APP); setTab('');
+  view.innerHTML = '<p class="empty">読み込んでいます…</p>';
+}
+const authForm = (id, rows, btn, foot = '') => `
+  <div class="sh"></div>
+  <form id="${id}"><div class="group">${rows}</div>
+  <p class="foot err" id="${id}-err" hidden></p>
+  <div class="pad"><button class="btn wide">${btn}</button></div></form>${foot}`;
+async function submitWith(f, fn) {
+  const b = $('button.btn', f), err = $('.err', f);
+  b.disabled = true; err.hidden = true;
+  try { await fn(); } catch (e) { err.textContent = e.message; err.hidden = false; } finally { b.disabled = false; }
+}
+route(/^\/login$/, () => {
   setHeader(APP); setTab('');
   view.innerHTML = `
-    <div class="today"><div class="d">はじめに</div><div class="w">会社名と、このスマホを使う人の名前を入れてください。</div></div>
+    <div class="today"><div class="d">ログイン</div><div class="w">登録したメールアドレスとパスワードで入ります。</div></div>
+    ${authForm('lf', `
+      ${field('メール', '<input name="mail" type="email" autocomplete="username" required placeholder="name@example.com">')}
+      ${field('パスワード', '<input name="pw" type="password" autocomplete="current-password" required>')}`, 'ログイン', `
     <div class="sh"></div>
-    <form id="wf">
-      <div class="group">
-        ${field('会社名', `<input name="company" value="${esc(D().company)}" required>`)}
-        ${field('あなたの名前', `<input name="name" placeholder="山田 太郎" required autocomplete="name">`)}
-      </div>
-      <p class="foot">最初の人は管理者になります。ほかの従業員はあとで「名簿」から追加できます。</p>
-      <div class="pad"><button class="btn wide">はじめる</button></div>
-    </form>`;
-  $('#wf').onsubmit = e => {
-    e.preventDefault();
-    const f = e.target;
-    const s = { id: S.uid(), name: f.name.value.trim(), role: 'admin' };
-    D().company = f.company.value.trim() || 'ハーヴェスト';
-    D().staff.push(s);
-    S.setMe(s.id);
-    S.save();
-    go('/home');
+    <div class="group">
+      <a class="r nav" href="#/signup"><div class="main">はじめて使う（アカウントを作る）</div></a>
+      <a class="r nav" href="#/reset"><div class="main">パスワードを忘れた</div></a>
+    </div>`)}`;
+  const f = $('#lf');
+  f.onsubmit = e => { e.preventDefault(); submitWith(f, () => S.signIn(f.mail.value.trim(), f.pw.value)); };
+});
+route(/^\/signup$/, () => {
+  setHeader('アカウントを作る', { back: '/login', backLabel: 'ログイン' }); setTab('');
+  view.innerHTML = `
+    ${authForm('uf', `
+      ${field('メール', '<input name="mail" type="email" autocomplete="username" required placeholder="name@example.com">')}
+      ${field('パスワード', '<input name="pw" type="password" autocomplete="new-password" minlength="6" required placeholder="6文字以上">')}`, '次へ')}
+    <p class="foot">自分のメールアドレスと、新しいパスワードを決めて入れてください。次の画面で、会社への参加に進みます。</p>`;
+  const f = $('#uf');
+  f.onsubmit = e => { e.preventDefault(); submitWith(f, () => S.signUp(f.mail.value.trim(), f.pw.value)); };
+});
+route(/^\/reset$/, () => {
+  setHeader('パスワードの再設定', { back: '/login', backLabel: 'ログイン' }); setTab('');
+  view.innerHTML = `
+    ${authForm('rf', field('メール', '<input name="mail" type="email" autocomplete="username" required>'), '再設定のメールを送る')}
+    <p class="foot">届いたメールのリンクから、新しいパスワードを決められます。</p>`;
+  const f = $('#rf');
+  f.onsubmit = e => { e.preventDefault(); submitWith(f, async () => { await S.resetPassword(f.mail.value.trim()); toast('メールを送りました'); go('/login'); }); };
+});
+route(/^\/join$/, () => {
+  setHeader('会社に参加', { action: { label: 'ログアウト', href: '#/logout' } }); setTab('');
+  view.innerHTML = `
+    <div class="today"><div class="d">会社に参加</div><div class="w">${esc(S.email())}</div></div>
+    ${authForm('jf', `
+      ${field('あなたの名前', '<input name="name" required autocomplete="name" placeholder="山田 太郎">')}
+      ${field('招待コード', '<input name="code" required autocomplete="off" autocapitalize="characters" placeholder="管理者から聞いた6文字">')}`, '参加する')}
+    <div class="sh">管理者の方（最初の1人だけ）</div>
+    <div class="group"><button type="button" class="r nav" id="mk"><div class="main">会社を新しく作る</div></button></div>
+    <p class="foot">会社を作った人が管理者になり、ほかの人に招待コードを教えられます。作る前に、Firebase の「ルール」を公開しておいてください（<a class="lnk acc" href="#/rules">ルールを見る</a>）。</p>`;
+  const f = $('#jf');
+  f.onsubmit = e => { e.preventDefault(); submitWith(f, () => S.join(f.code.value, f.name.value.trim())); };
+  $('#mk').onclick = () => {
+    const body = U.openSheet({
+      title: '会社を作る',
+      save: { label: '作る', form: 'cf' },
+      html: `<form id="cf"><div class="group">
+        ${field('会社名', '<input name="company" value="ハーヴェスト" required>')}
+        ${field('あなたの名前', '<input name="name" required autocomplete="name" placeholder="山田 太郎">')}
+      </div><p class="foot err" hidden></p></form>`,
+    });
+    const cf = $('#cf', body);
+    cf.onsubmit = async e => {
+      e.preventDefault();
+      const err = $('.err', cf);
+      try { await S.createCompany(cf.company.value.trim(), cf.name.value.trim()); U.closeSheet(true); }
+      catch (x) { err.textContent = x.message; err.hidden = false; }
+    };
   };
 });
-route(/^\/whoami$/, () => {
-  setHeader('使う人を選ぶ', S.me() ? { back: '/settings', backLabel: '設定' } : {}); setTab(S.me() ? 'home' : '');
+route(/^\/logout$/, async () => {
+  if (await confirmBox('ログアウトしますか？', 'ログアウト')) { await S.signOut(); location.replace('#/login'); }
+  else history.back();
+});
+route(/^\/rules$/, async () => {
+  setHeader('Firebase のルール', { back: S.getState() === 'ready' ? '/settings' : '/join', backLabel: '戻る' }); setTab('');
   view.innerHTML = `
-    <div class="sh">このスマホを使う人</div>
-    <div class="group">${D().staff.map(s => `<button type="button" class="r" data-me="${s.id}"><span class="main">${esc(s.name)}</span>${s.id === S.meId() ? '<span class="v">選択中</span>' : ''}</button>`).join('')}</div>
-    <p class="foot">ここで選んだ人の名前で、出退勤やアルコールチェックが記録されます。</p>`;
-  $$('[data-me]', view).forEach(b => b.onclick = () => { S.setMe(b.dataset.me); who = ''; toast(`${staffName(b.dataset.me)}さんにしました`); go('/home'); });
+    <div class="sh">貼り付け方</div>
+    <div class="group note"><p>Firebase の画面で「Database と Storage」→「Firestore Database」→ 上の「ルール」を開き、中身を全部消してから、下のルールを貼り付けて「公開」を押します。</p></div>
+    <div class="pad"><button type="button" class="btn wide" id="cp">ルールをコピー</button></div>
+    <div class="sh"></div>
+    <pre class="code" id="rules">読み込んでいます…</pre>`;
+  const text = await fetch('./firestore.rules', { cache: 'no-store' }).then(r => r.text()).catch(() => '読み込めませんでした');
+  $('#rules').textContent = text;
+  $('#cp').onclick = async () => {
+    try { await navigator.clipboard.writeText(text); toast('コピーしました'); } catch { toast('コピーできませんでした。下の文字を長押しして選んでください'); }
+  };
 });
 
 // =========================================================
 // 勤怠の部品（何回でも出勤・退勤、帯グラフ）
 // =========================================================
 function attOf(staff, day) { return (D().attend[staff] || {})[day]; }
-function setAtt(staff, day, rec) {
-  const a = D().attend[staff] || (D().attend[staff] = {});
-  if (rec) a[day] = rec; else delete a[day];
-}
+const setAtt = (staff, day, rec) => S.setAttend(staff, day, rec);
 function segsOf(r) {
   if (!r) return [];
   if (Array.isArray(r.segs)) return r.segs;
@@ -419,7 +486,6 @@ route(/^\/home$/, () => {
     if (!segs) return;
     const old = attOf(me.id, day) || {};
     setAtt(me.id, day, segs.length || old.note ? { segs, brk: Number(num(af.brk.value)) || 0, note: old.note || '' } : null);
-    S.save();
     toast('出退勤を記録しました');
     render();
   };
@@ -474,8 +540,7 @@ function renderDay() {
   const rf = $('#rf');
   rf.addEventListener('change', () => {
     const fd = Object.fromEntries(new FormData(rf));
-    d.runs[runKey(dayCur, staff)] = { vehicle: fd.vehicle, odoStart: fd.odoStart.trim(), odoEnd: fd.odoEnd.trim() };
-    S.save();
+    S.setRun(dayCur, staff, { vehicle: fd.vehicle, odoStart: fd.odoStart.trim(), odoEnd: fd.odoEnd.trim() });
     const a = num(fd.odoStart), b = num(fd.odoEnd);
     $('#dist').textContent = Number.isFinite(a) && Number.isFinite(b) ? fmtNum(b - a) + ' km' : '—';
     if (Number.isFinite(a) && Number.isFinite(b) && b < a) toast('帰庫時メーターが出庫時より小さくなっています');
@@ -490,7 +555,7 @@ function renderDay() {
       render();
       toast('削除しました', {
         label: '取り消す',
-        fn: () => { D().jobs.push(item); S.save(); render(); },
+        fn: () => { S.upsert('jobs', item); render(); },
         expire: () => (item.photos || []).forEach(p => S.delPhoto(p)),
       });
     },
@@ -580,7 +645,7 @@ route(/^\/day\/job\/(new|[\w]+)$/, id => {
     S.upsert('jobs', item);
     // 運行の車両が空なら、作業の車両を入れておく
     const rk = runKey(item.date, item.staff);
-    if (item.vehicle && !(d.runs[rk] || {}).vehicle) { d.runs[rk] = { ...(d.runs[rk] || {}), vehicle: item.vehicle }; S.save(); }
+    if (item.vehicle && !(d.runs[rk] || {}).vehicle) S.setRun(item.date, item.staff, { odoStart: '', odoEnd: '', ...(d.runs[rk] || {}), vehicle: item.vehicle });
     U.closeSheet();
     toast(isNew ? '作業を記録しました' : '保存しました');
   };
@@ -641,7 +706,7 @@ route(/^\/alc$/, renderAlc);
 route(/^\/alc\/(new|[\w]+)(?:\/(before|after))?$/, (id, kind) => {
   renderAlc();
   const d = D(), isNew = id === 'new', me = S.me();
-  const staff = who && who !== '*' && byId('staff', who) ? who : me.id;
+  const staff = whoId();
   const day = todayStr();
   const lastV = D().runs[runKey(day, staff)]?.vehicle || '';
   const lastC = d.alc.slice().sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))[0];
@@ -659,7 +724,7 @@ route(/^\/alc\/(new|[\w]+)(?:\/(before|after))?$/, (id, kind) => {
         <div class="r">${seg('kind', [['before', '乗務前'], ['after', '乗務後']], a0.kind)}</div>
         ${field('日付', `<input type="date" name="date" value="${esc(a0.date)}" required>`)}
         ${timeRow('時刻', 'time', a0.time, true)}
-        ${field('運転者', `<select name="staff">${staffOpts(a0.staff)}</select>`)}
+        ${S.isAdmin() ? field('運転者', `<select name="staff">${staffOpts(a0.staff)}</select>`) : `<input type="hidden" name="staff" value="${esc(a0.staff)}"><div class="r"><span class="main">運転者</span><span class="v">${esc(staffName(a0.staff))}</span></div>`}
         ${field('車両', `<select name="vehicle">${vehOpts(a0.vehicle)}</select>`)}
       </div>
       <div class="sh">測定</div>
@@ -676,7 +741,7 @@ route(/^\/alc\/(new|[\w]+)(?:\/(before|after))?$/, (id, kind) => {
       <div class="sh">測定結果の写真</div>
       <div class="group" data-photos></div>
     </form>
-    ${isNew ? '' : `<div class="sh"></div>${actGroup([actBtn('adel', 'この記録を削除', true)])}`}`,
+    ${isNew || !S.isAdmin() ? '' : `<div class="sh"></div>${actGroup([actBtn('adel', 'この記録を削除', true)])}`}`,
   });
   const f = $('#alf', body);
   U.enableTimePickers(f);
@@ -707,7 +772,7 @@ route(/^\/alc\/(new|[\w]+)(?:\/(before|after))?$/, (id, kind) => {
     if (item.detected) toast('アルコールが検知されました。運転させないでください');
     else toast('記録しました');
   };
-  if (!isNew) $('#adel', body).onclick = async () => {
+  if ($('#adel', body)) $('#adel', body).onclick = async () => {
     if (!await confirmBox('アルコールチェックの記録は1年間の保存が必要です。本当に削除しますか？')) return;
     if (a0.photo) S.delPhoto(a0.photo);
     S.remove('alc', a0.id);
@@ -777,15 +842,15 @@ function renderAttend() {
     const ac = $('#aclear', body);
     if (ac) ac.onclick = () => {
       const old = attOf(staff, key);
-      setAtt(staff, key, null); S.save(); U.closeSheet(); render();
-      toast('削除しました', { label: '取り消す', fn: () => { setAtt(staff, key, old); S.save(); render(); } });
+      setAtt(staff, key, null); U.closeSheet(); render();
+      toast('削除しました', { label: '取り消す', fn: () => { setAtt(staff, key, old); render(); } });
     };
     f.onsubmit = async e => {
       e.preventDefault();
       const segs = await readAtt(f);
       if (!segs) return;
       setAtt(staff, key, segs.length || f.note.value ? { segs, brk: Number(num(f.brk.value)) || 0, note: f.note.value } : null);
-      S.save(); U.closeSheet(); render();
+      U.closeSheet(); render();
     };
   });
   $('#csv').onclick = () => {
@@ -819,11 +884,11 @@ function masterSub(t, x) {
   if (t === 'clients') return [x.pref, x.addr, x.cycle && `清掃 ${x.cycle}`].filter(Boolean).join('・');
   if (t === 'plants') return [x.pref, x.addr].filter(Boolean).join('・');
   if (t === 'vehicles') return [x.plate, x.memo].filter(Boolean).join('・');
-  return [x.role === 'admin' ? '管理者' : 'ドライバー', x.id === S.meId() && 'このスマホ'].filter(Boolean).join('・');
+  return [x.role === 'admin' ? '管理者' : 'ドライバー', x.email, x.id === S.meId() && 'あなた'].filter(Boolean).join('・');
 }
 function renderMaster() {
   const d = D(), t = masterTab;
-  setHeader('名簿', { action: { label: '追加', href: `#/master/${t}/new` } }); setTab('master');
+  setHeader('名簿', t === 'staff' && !S.isAdmin() ? {} : { action: { label: t === 'staff' ? '招待' : '追加', href: `#/master/${t}/new` } }); setTab('master');
   const list = d[t].slice().sort((a, b) => sortJa(a.name, b.name));
   let groups;
   if (t === 'clients' || t === 'plants') {
@@ -837,15 +902,46 @@ function renderMaster() {
       <div class="group">${xs.map(x => `
         <a class="r nav" href="#/master/${t}/${x.id}"><div class="main"><div class="t">${esc(x.name)}${x.branch ? ' ' + esc(x.branch) : ''}</div><div class="s">${esc(masterSub(t, x)) || '　'}</div></div></a>`).join('')}</div>`).join('')
       : `<p class="empty">${MASTER[t].title}はまだありません</p>`}
-    <div class="group" style="margin-top:20px">${actBtn('madd', `${MASTER[t].title}を追加`)}</div>`;
+    ${t === 'staff' && !S.isAdmin() ? '' : `<div class="group" style="margin-top:20px">${actBtn('madd', t === 'staff' ? '従業員を招待する' : `${MASTER[t].title}を追加`)}</div>`}`;
   $$('input[name=mt]', view).forEach(r => r.onchange = () => { masterTab = r.value; render(); });
-  $('#madd').onclick = () => go(`/master/${t}/new`);
+  const ma = $('#madd'); if (ma) ma.onclick = () => go(`/master/${t}/new`);
 }
 route(/^\/master$/, renderMaster);
+route(/^\/master\/staff\/new$/, async () => {
+  masterTab = 'staff';
+  renderMaster();
+  if (!S.isAdmin()) return;
+  const body = U.openSheet({
+    title: '従業員を招待',
+    onClose: () => backTo('/master'),
+    html: `<div class="group">
+        <div class="r"><span class="main">招待コード</span><span class="v strong code-v" id="ic">…</span></div>
+        ${actBtn('icp', '案内文をコピー')}
+      </div>
+      <div class="group note" style="margin-top:20px"><p>招待する人に、次の順で進めてもらいます。</p>
+        <ol><li>このアプリを開く：<br><span class="num">${esc(location.origin + location.pathname)}</span></li><li>「はじめて使う」から、自分のメールとパスワードでアカウントを作る</li><li>名前と招待コードを入れて「参加する」</li></ol></div>
+      <div class="sh"></div>
+      <div class="group">${actBtn('inew', 'コードを作り直す', true)}</div>
+      <p class="foot">作り直すと、前のコードでは参加できなくなります（参加済みの人はそのまま使えます）。</p>`,
+  });
+  let code = '';
+  const show = c => { code = c; $('#ic', body).textContent = c || '—'; };
+  S.getInvite().then(show).catch(() => show(''));
+  $('#icp', body).onclick = async () => {
+    const msg = `${D().company}の業務アプリ「${APP}」に招待します。\n1. ${location.origin + location.pathname} を開く\n2.「はじめて使う」から自分のメールとパスワードでアカウントを作る\n3. 名前と招待コード「${code}」を入れて「参加する」`;
+    try { await navigator.clipboard.writeText(msg); toast('コピーしました'); } catch { toast('コピーできませんでした'); }
+  };
+  $('#inew', body).onclick = async () => {
+    if (!await confirmBox('招待コードを作り直しますか？', '作り直す')) return;
+    show(await S.renewInvite());
+    toast('作り直しました');
+  };
+});
 route(/^\/master\/(clients|plants|vehicles|staff)\/(new|[\w]+)$/, (t, id) => {
   masterTab = t;
   renderMaster();
   const d = D(), isNew = id === 'new';
+  if (t === 'staff' && !S.isAdmin() && id !== S.meId()) return;
   const x0 = isNew ? { id: S.uid(), name: '', pref: d.settings.prefs[0], role: 'driver' } : d[t].find(x => x.id === id);
   if (!x0) return location.replace('#/master');
   const prefSel = `<select name="pref">${opts([...d.settings.prefs, 'その他'], x0.pref || 'その他')}</select>`;
@@ -873,7 +969,8 @@ route(/^\/master\/(clients|plants|vehicles|staff)\/(new|[\w]+)$/, (t, id) => {
       ${field('メモ', inp('memo', '車検 2027年5月など'))}`,
     staff: `
       ${field('名前', inp('name', '山田 太郎', 'required'))}
-      ${field('役割', `<select name="role">${opts([['driver', 'ドライバー'], ['admin', '管理者']], x0.role)}</select>`)}`,
+      ${S.isAdmin() && x0.id !== S.meId() ? field('役割', `<select name="role">${opts([['driver', 'ドライバー'], ['admin', '管理者']], x0.role)}</select>`) : ''}
+      ${x0.email ? `<div class="r"><span class="main">メール</span><span class="v">${esc(x0.email)}</span></div>` : ''}`,
   }[t];
   const inUse = !isNew && (
     t === 'clients' ? d.jobs.some(j => j.client === id)
@@ -885,7 +982,7 @@ route(/^\/master\/(clients|plants|vehicles|staff)\/(new|[\w]+)$/, (t, id) => {
     save: { label: isNew ? '追加' : '保存', form: 'mf' },
     onClose: () => backTo('/master'),
     html: `<form id="mf"><div class="group">${fields}</div></form>
-      ${isNew || id === S.meId() ? '' : `<div class="sh"></div>${actGroup([actBtn('mdel', '削除', true)])}
+      ${isNew || id === S.meId() || !S.isAdmin() ? '' : `<div class="sh"></div>${actGroup([actBtn('mdel', t === 'staff' ? '会社から外す' : '削除', true)])}
       ${inUse ? '<p class="foot">この名前を使った記録があります。削除すると、記録には「削除された」と表示されます。</p>' : ''}`}`,
   });
   const f = $('#mf', body);
@@ -894,14 +991,15 @@ route(/^\/master\/(clients|plants|vehicles|staff)\/(new|[\w]+)$/, (t, id) => {
     const fd = Object.fromEntries(new FormData(f));
     for (const k in fd) fd[k] = fd[k].trim();
     if (!fd.name) return;
-    S.upsert(t, { ...x0, ...fd });
+    if (t === 'staff') S.updateMember(x0.id, { name: fd.name, ...(fd.role ? { role: fd.role } : {}) });
+    else S.upsert(t, { ...x0, ...fd });
     U.closeSheet();
     toast(isNew ? '追加しました' : '保存しました');
   };
   const del = $('#mdel', body);
   if (del) del.onclick = async () => {
-    if (!await confirmBox(`「${x0.name}」を名簿から削除しますか？`)) return;
-    S.remove(t, x0.id);
+    if (!await confirmBox(t === 'staff' ? `「${x0.name}」さんを会社から外しますか？このアプリを使えなくなります（記録は残ります）。` : `「${x0.name}」を名簿から削除しますか？`, t === 'staff' ? '外す' : '削除')) return;
+    if (t === 'staff') S.removeMember(x0.id); else S.remove(t, x0.id);
     U.closeSheet();
   };
 });
@@ -913,66 +1011,86 @@ let deferredInstall = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; });
 route(/^\/settings$/, () => {
   setHeader('設定', { back: '/home', backLabel: '今日' }); setTab('home');
-  const d = D(), st = d.settings;
+  const d = D(), st = d.settings, admin = S.isAdmin();
   view.innerHTML = `
-    <div class="sh">このスマホ</div>
-    <div class="group"><a class="r nav" href="#/whoami"><div class="main">使う人</div><span class="v">${esc(S.me()?.name)}</span></a></div>
+    <div class="sh">あなた</div>
+    <div class="group">
+      <a class="r nav" href="#/master/staff/${S.meId()}"><div class="main">名前</div><span class="v">${esc(S.me()?.name)}</span></a>
+      <div class="r"><span class="main">メール</span><span class="v">${esc(S.email())}</span></div>
+      <div class="r"><span class="main">役割</span><span class="v">${admin ? '管理者' : 'ドライバー'}</span></div>
+    </div>
     <div class="sh">会社</div>
     <form class="group" id="sf">
-      ${field('会社名', `<input name="company" value="${esc(d.company)}">`)}
-      ${field('所定労働時間', `<input name="stdHours" inputmode="decimal" value="${esc(st.stdHours)}">`, '時間')}
-      ${field('休憩', `<input name="brkDefault" inputmode="numeric" value="${esc(st.brkDefault)}">`, '分')}
-      ${field('品目と単位', `<input name="items" value="${esc(st.items.map(i => `${i.name}:${i.unit}`).join('、'))}">`)}
-      ${field('許可のある県', `<input name="prefs" value="${esc(st.prefs.join('、'))}">`)}
+      ${field('会社名', `<input name="company" value="${esc(d.company)}" ${admin ? '' : 'readonly'}>`)}
+      ${field('所定労働時間', `<input name="stdHours" inputmode="decimal" value="${esc(st.stdHours)}" ${admin ? '' : 'readonly'}>`, '時間')}
+      ${field('休憩', `<input name="brkDefault" inputmode="numeric" value="${esc(st.brkDefault)}" ${admin ? '' : 'readonly'}>`, '分')}
+      ${field('品目と単位', `<input name="items" value="${esc(st.items.map(i => `${i.name}:${i.unit}`).join('、'))}" ${admin ? '' : 'readonly'}>`)}
+      ${field('許可のある県', `<input name="prefs" value="${esc(st.prefs.join('、'))}" ${admin ? '' : 'readonly'}>`)}
     </form>
-    <p class="foot">品目は「汚泥:L、廃油:L」のように、品目名と単位を「:」でつなぎ「、」で区切ります。</p>
-    <div class="sh">データ</div>
+    <p class="foot">${admin ? '品目は「汚泥:L、廃油:L」のように、品目名と単位を「:」でつなぎ「、」で区切ります。' : '会社の設定は管理者だけが変えられます。'}</p>
+    ${admin ? `<div class="sh">管理者</div>
     <div class="group">
-      ${actBtn('exp', 'バックアップを書き出す')}
-      <label class="r act" style="cursor:pointer">バックアップから読み込む<input type="file" accept=".json,application/json" id="imp" hidden></label>
-    </div>
-    <p class="foot">試用版のため、記録はこのスマホの中だけに保存されています。会社のみんなで共有するしくみは、このあと追加します。</p>
+      <a class="r nav" href="#/master/staff/new"><div class="main">従業員を招待する</div></a>
+      <a class="r nav" href="#/rules"><div class="main">Firebase のルール</div></a>
+      ${actBtn('exp', 'すべての記録を書き出す（バックアップ）')}
+    </div>` : ''}
+    ${S.hasTrial() ? `<div class="sh">試用版の記録</div>
+    <div class="group">${actBtn('trial', '試用版の記録を取り込む')}</div>
+    <p class="foot">このスマホに、試用版で入れた記録が残っています。取り込むと、名簿と、あなたの記録が会社のデータに入ります。</p>` : ''}
     ${isStandalone ? '' : `<div class="sh">ホーム画面に追加</div>
     <div class="group note"><p>${isIOS
       ? 'Safari の共有ボタンから「ホーム画面に追加」を選ぶと、アプリとして使えます。'
       : 'ブラウザのメニューから「ホーム画面に追加」または「アプリをインストール」を選ぶと、アプリとして使えます。'}</p>
       ${deferredInstall ? '<button type="button" class="btn" id="install">インストール</button>' : ''}</div>`}
     <div class="sh"></div>
-    <div class="group">${actBtn('wipe', 'すべてのデータを削除', true)}</div>
-    <p class="foot">${APP}　バージョン ${VERSION}</p>`;
+    <div class="group"><a class="r act danger" href="#/logout">ログアウト</a></div>
+    <p class="foot">${APP}　バージョン ${VERSION}<br>記録は会社のみんなで共有され、電波がないときもスマホに一時保存されます。</p>`;
   const sf = $('#sf');
-  sf.addEventListener('change', () => {
+  if (admin) sf.addEventListener('change', () => {
     const fd = Object.fromEntries(new FormData(sf));
-    const split = s => s.split(/[、,，\n]/).map(x => x.trim()).filter(Boolean);
+    const split = x => x.split(/[、,，\n]/).map(y => y.trim()).filter(Boolean);
     const items = split(fd.items).map(x => { const [name, unit] = x.split(/[:：]/).map(y => (y || '').trim()); return { name, unit: unit || 'L' }; }).filter(i => i.name);
-    d.company = fd.company.trim() || 'ハーヴェスト';
-    Object.assign(st, {
-      stdHours: Number(num(fd.stdHours)) || 8, brkDefault: Number(num(fd.brkDefault)) || 0,
-      items: items.length ? items : st.items, prefs: split(fd.prefs).length ? split(fd.prefs) : st.prefs,
+    S.setCompany({
+      name: fd.company.trim() || 'ハーヴェスト',
+      settings: {
+        ...st, stdHours: Number(num(fd.stdHours)) || 8, brkDefault: Number(num(fd.brkDefault)) || 0,
+        items: items.length ? items : st.items, prefs: split(fd.prefs).length ? split(fd.prefs) : st.prefs,
+      },
     });
-    S.save();
     toast('保存しました');
   });
   sf.onsubmit = e => { e.preventDefault(); document.activeElement.blur(); };
-  $('#exp').onclick = async () => {
-    const obj = await S.exportAll();
-    downloadFile(`ハーヴェスト日報_${todayStr()}.json`, new Blob([JSON.stringify(obj)], { type: 'application/json' }));
-  };
-  $('#imp').onchange = async e => {
-    const file = e.target.files[0];
-    if (!file) return;
-    if (!await confirmBox('今のデータをバックアップの内容で置き換えますか？', '置き換える')) return;
-    try { await S.importAll(JSON.parse(await file.text())); toast('読み込みました'); go('/home'); }
-    catch (err) { toast(err.message || '読み込めませんでした'); }
+  const ex = $('#exp');
+  if (ex) ex.onclick = () => downloadFile(`ハーヴェスト日報_${todayStr()}.json`, new Blob([JSON.stringify(S.exportAll())], { type: 'application/json' }));
+  const tr = $('#trial');
+  if (tr) tr.onclick = async () => {
+    if (!await confirmBox('試用版の記録を会社のデータに取り込みますか？', '取り込む')) return;
+    const n = await S.importTrial();
+    toast(`${n}件を取り込みました`);
+    render();
   };
   const ib = $('#install');
   if (ib) ib.onclick = async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; render(); };
-  $('#wipe').onclick = async () => {
-    if (await confirmBox('すべてのデータを削除します。元に戻せません。')) { await S.wipe(); toast('削除しました'); go('/welcome'); }
-  };
 });
 
 // ---------- 起動 ----------
+S.onState(() => { who = ''; render(); });
+// ほかの人の更新が届いたら、入力中でなければ画面を新しくする
+S.onChange(() => {
+  if (S.getState() !== 'ready' || U.sheetOpen()) return;
+  const a = document.activeElement;
+  if (a && view.contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) return;
+  if ($('.wheel', view)) return;
+  const y = scrollY;
+  render();
+  scrollTo(0, y);
+});
+let lastErr = 0;
+S.onError(e => {
+  if (Date.now() - lastErr < 3000) return;
+  lastErr = Date.now();
+  toast(e.code === 'permission-denied' ? '保存できませんでした（この操作の権限がありません）' : '保存できませんでした。電波のよいところでもう一度お試しください');
+});
 render();
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('./sw.js');

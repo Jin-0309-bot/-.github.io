@@ -372,3 +372,9 @@ dialog.sheet.closing::backdrop { animation: fadeOut .2s forwards; }
   background: rgba(0, 0, 0, .55); color: #fff; font-size: 15px; line-height: 26px; padding: 0; cursor: pointer;
 }
 .today .w { font-size: 15px; }
+.err { color: var(--danger); }
+pre.code { margin: 0; padding: 12px 14px; background: var(--group); border-radius: 10px; font-size: 11px; line-height: 1.5; white-space: pre-wrap; word-break: break-all; -webkit-user-select: text; user-select: text; }
+.code-v { font-family: ui-monospace, Menlo, monospace; letter-spacing: .12em; font-size: 20px; }
+.note ol { margin: 4px 0 0; padding-left: 1.3em; font-size: 14px; }
+.note ol li + li { margin-top: 4px; }
+input[readonly] { color: var(--muted) !important; }

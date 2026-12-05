@@ -122,7 +122,7 @@ function startListening() {
   }), err));
   unsubs.push(F.onSnapshot(col('runs'), opts, once(snap => {
     const r = {};
-    snap.docs.forEach(d => { const x = d.data(); r[`${x.date}_${x.staff}`] = { vehicle: x.vehicle || '', odoStart: x.odoStart || '', odoEnd: x.odoEnd || '' }; });
+    snap.docs.forEach(d => { const x = d.data(); r[`${x.date}_${x.staff}`] = { vehicle: x.vehicle || '', odoStart: x.odoStart || '', odoEnd: x.odoEnd || '', route: x.route || null }; });
     data.runs = r;
     changed(!snap.metadata.hasPendingWrites);
   }), err));
@@ -191,6 +191,7 @@ export function setAttend(staff, date, rec) {
 }
 /** 運行（車両・メーター） */
 export function setRun(date, staff, run) {
+  run = { ...(data.runs[`${date}_${staff}`] || {}), ...run };
   data.runs[`${date}_${staff}`] = run;
   write(F.setDoc(ref('runs', `${date}_${staff}`), plain({ staff, date, ...run, updatedAt: new Date().toISOString() })));
 }

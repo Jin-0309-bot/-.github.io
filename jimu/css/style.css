@@ -297,6 +297,29 @@ dialog.sheet.closing::backdrop { animation: fadeOut .2s forwards; }
 .ac-list li:hover, .ac-list li.sel { background: var(--fill); }
 .ac-list mark { background: none; color: inherit; font-weight: 600; }
 
+/* ---------- 時刻のドラム ---------- */
+.f.tp .tp-btn {
+  margin-left: auto; min-width: 4.4em; padding: 5px 12px; border: 0; border-radius: 8px;
+  background: var(--fill); color: var(--text); font-size: 17px; font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.f.tp .tp-btn.empty { color: var(--muted); }
+.f.tp.tp-open .tp-btn { color: var(--accent); }
+.wheel { padding: 6px 16px 4px; }
+.wcols { position: relative; display: flex; justify-content: center; align-items: center; gap: 6px; height: 180px; }
+.wcols::before { content: ""; position: absolute; left: 0; right: 0; top: 72px; height: 36px; border-radius: 8px; background: var(--fill); pointer-events: none; }
+.wcol {
+  position: relative; width: 76px; height: 180px; padding: 72px 0;
+  overflow-y: scroll; scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(transparent, #000 32%, #000 68%, transparent); mask-image: linear-gradient(transparent, #000 32%, #000 68%, transparent);
+}
+.wcol::-webkit-scrollbar { display: none; }
+.wi { height: 36px; line-height: 36px; text-align: center; font-size: 21px; color: var(--muted); scroll-snap-align: center; font-variant-numeric: tabular-nums; cursor: pointer; }
+.wi.sel { color: var(--text); font-weight: 600; }
+.wsep { position: relative; font-size: 21px; font-weight: 600; }
+.wfoot { display: flex; justify-content: space-between; padding: 4px 0; }
+.wfoot button { border: 0; background: none; padding: 6px 2px; font-size: 15px; color: var(--accent); cursor: pointer; }
+.wfoot .wclear { color: var(--muted); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after, *::backdrop { animation: none !important; transition: none !important; }
 }

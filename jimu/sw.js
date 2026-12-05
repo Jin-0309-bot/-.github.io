@@ -1,6 +1,6 @@
 // オフラインでも開けるように、アプリの部品を端末に保存しておく。
 // 中身を更新したら VERSION を上げる。
-const VERSION = 'jimu-v1.3';
+const VERSION = 'jimu-v1.4';
 const FILES = [
   './', './index.html', './manifest.webmanifest',
   './css/style.css', './js/app.js', './js/jp.js', './js/store.js', './js/ui.js',

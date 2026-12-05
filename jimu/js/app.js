@@ -7,7 +7,7 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const view = $('#view');
-const VERSION = '1.3';
+const VERSION = '1.4';
 
 // ---------- 共通 ----------
 function confirmBox(msg, ok = '削除') {
@@ -151,8 +151,8 @@ route(/^\/home$/, () => {
     <div class="sh">勤怠</div>
     <form class="group" id="att">
       ${field('日付', `<input type="date" name="day" value="${day}" required>`)}
-      <div class="f"><span>出勤</span><input type="time" name="in" value="${esc(rec.in || '')}" aria-label="出勤時刻"><button type="button" class="btn sub sm" data-now="in">現在時刻を入力</button></div>
-      <div class="f"><span>退勤</span><input type="time" name="out" value="${esc(rec.out || '')}" aria-label="退勤時刻"><button type="button" class="btn sub sm" data-now="out">現在時刻を入力</button></div>
+      ${timeRow('出勤', 'in', rec.in)}
+      ${timeRow('退勤', 'out', rec.out)}
       ${field('休憩', `<input name="brk" inputmode="numeric" value="${esc(rec.brk ?? d.settings.brkDefault)}">`, '分')}
       <div class="r"><span class="main s" id="att-st">${attStatus(rec)}</span><button class="btn" id="att-save" disabled>記録する</button></div>
     </form>
@@ -175,12 +175,13 @@ route(/^\/home$/, () => {
   const st = $('#att-st'), sv = $('#att-save');
   const dirty = () => { sv.disabled = false; st.textContent = '未保存の変更があります'; st.classList.add('warn-t'); };
   ['in', 'out', 'brk'].forEach(n => af[n].addEventListener('input', dirty));
-  $$('[data-now]', af).forEach(b => b.onclick = () => { af[b.dataset.now].value = nowHM(); dirty(); });
+  U.enableTimePickers(af);
   af.day.addEventListener('change', () => { if (af.day.value) { homeDay = af.day.value; render(); } });
-  af.onsubmit = e => {
+  af.onsubmit = async e => {
     e.preventDefault();
     const key = af.day.value;
     if (!key) return;
+    if (!await okOvernight(af.in.value, af.out.value)) return;
     const old = d.attend[key] || {};
     if (!af.in.value && !af.out.value && !old.note) delete d.attend[key];
     else d.attend[key] = { ...old, in: af.in.value, out: af.out.value, brk: Number(num(af.brk.value)) || 0 };
@@ -225,6 +226,7 @@ view.addEventListener('click', e => {
   if (c) copy(c.dataset.copy);
 });
 const field = (label, input, unit = '') => `<label class="f"><span>${label}</span>${input}${unit ? `<span class="unit">${unit}</span>` : ''}</label>`;
+const timeRow = (label, name, v, now = true) => `<div class="f tp" data-tp="${name}"><span>${label}</span><input type="hidden" name="${name}" value="${esc(v || '')}"><button type="button" class="tp-btn ${v ? '' : 'empty'}" aria-label="${label}の時刻">${v ? hm(v) : '--:--'}</button>${now ? `<button type="button" class="btn sub sm" data-now="${name}">現在時刻を入力</button>` : ''}</div>`;
 const segRow = (label, html) => `<div class="segrow">${label ? `<small>${label}</small>` : ''}${html}</div>`;
 
 route(/^\/tools\/tax$/, () => {
@@ -867,6 +869,11 @@ route(/^\/exp\/(new|[\w]+)$/, id => {
 // 勤怠
 // =========================================================
 let attMonth = ymKey(new Date());
+/** 退勤が出勤より前なら、日をまたいだ勤務か確認する */
+async function okOvernight(inV, outV) {
+  if (!inV || !outV || toMin(outV) >= toMin(inV)) return true;
+  return confirmBox(`退勤（${hm(outV)}）が出勤（${hm(inV)}）より前です。日をまたいだ勤務として記録しますか？`, '記録する');
+}
 function workOf(r) {
   if (!r || !r.in || !r.out) return null;
   let w = toMin(r.out) - toMin(r.in);
@@ -913,11 +920,8 @@ route(/^\/attend$/, () => {
       save: { label: '保存', form: 'af' },
       html: `<form id="af">
         <div class="group">
-          ${key === todayStr()
-            ? `<div class="f"><span>出勤</span><input type="time" name="in" value="${esc(r.in || '')}"><button type="button" class="btn sub sm" data-now="in">現在時刻を入力</button></div>
-          <div class="f"><span>退勤</span><input type="time" name="out" value="${esc(r.out || '')}"><button type="button" class="btn sub sm" data-now="out">現在時刻を入力</button></div>`
-            : `${field('出勤', `<input type="time" name="in" value="${esc(r.in || '')}">`)}
-          ${field('退勤', `<input type="time" name="out" value="${esc(r.out || '')}">`)}`}
+          ${timeRow('出勤', 'in', r.in, key === todayStr())}
+          ${timeRow('退勤', 'out', r.out, key === todayStr())}
           <div class="qd"><button type="button" data-t="09:00-18:00">9:00–18:00</button><button type="button" data-t="08:30-17:30">8:30–17:30</button><button type="button" data-t="10:00-19:00">10:00–19:00</button></div>
           ${field('休憩', `<input name="brk" inputmode="numeric" value="${esc(r.brk ?? d.settings.brkDefault)}">`, '分')}
           ${field('メモ', `<input name="note" value="${esc(r.note || '')}" placeholder="有給、直行など">`)}
@@ -926,16 +930,17 @@ route(/^\/attend$/, () => {
       ${d.attend[key] ? `<div class="sh"></div>${actGroup([actBtn('aclear', 'この日の記録を削除', true)])}` : ''}`,
     });
     const f = $('#af', body);
-    $$('[data-t]', body).forEach(b => b.onclick = () => { [f.in.value, f.out.value] = b.dataset.t.split('-'); });
-    $$('[data-now]', body).forEach(b => b.onclick = () => { f[b.dataset.now].value = nowHM(); });
+    $$('[data-t]', body).forEach(b => b.onclick = () => { const [a, z] = b.dataset.t.split('-'); U.setTime(body, 'in', a); U.setTime(body, 'out', z); });
+    U.enableTimePickers(body);
     const ac = $('#aclear', body);
     if (ac) ac.onclick = () => {
       const old = d.attend[key];
       delete d.attend[key]; S.save(); U.closeSheet(); render();
       toast('削除しました', { label: '取り消す', fn: () => { d.attend[key] = old; S.save(); render(); } });
     };
-    f.onsubmit = e => {
+    f.onsubmit = async e => {
       e.preventDefault();
+      if (!await okOvernight(f.in.value, f.out.value)) return;
       if (!f.in.value && !f.out.value && !f.note.value) delete d.attend[key];
       else d.attend[key] = { in: f.in.value, out: f.out.value, brk: Number(num(f.brk.value)) || 0, note: f.note.value };
       S.save(); U.closeSheet(); render();

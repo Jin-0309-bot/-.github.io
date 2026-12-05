@@ -7,7 +7,8 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const view = $('#view');
-const VERSION = '0.3';
+let mapObj = null; // 取引先マップ（開いている間だけ）
+const VERSION = '0.4';
 const APP = S.DEMO ? 'ハーヴェスト日報 デモ' : 'ハーヴェスト日報';
 
 // =========================================================
@@ -191,6 +192,8 @@ let prevHash = '';
 let lastPage = '';
 function render() {
   U.closeSheet(true);
+  if (mapObj) { mapObj.remove(); mapObj = null; }
+  view.classList.remove('mapmode');
   let h = location.hash.replace(/^#/, '') || '/home';
   const st = S.getState();
   if (st === 'loading') return renderLoading();
@@ -936,6 +939,135 @@ route(/^\/route$/, () => {
 });
 
 // =========================================================
+// 取引先マップ
+// =========================================================
+let leafletP = null;
+function loadLeaflet() {
+  if (!leafletP) {
+    const css = document.createElement('link');
+    css.rel = 'stylesheet'; css.href = new URL('../css/leaflet.css', import.meta.url).href;
+    document.head.append(css);
+    leafletP = import('./leaflet.js');
+  }
+  return leafletP;
+}
+/** 「月2回」「週1回」「2か月に1回」などから、何日ごとかを読む */
+function cycleDays(s) {
+  const t = String(s || '').normalize('NFKC');
+  let m;
+  if ((m = t.match(/(\d+)\s*[かヶケカ]?月\s*に?\s*(\d+)\s*回/))) return 30 * m[1] / m[2];
+  if ((m = t.match(/月\s*(\d+)\s*回/))) return 30 / m[1];
+  if ((m = t.match(/(\d+)\s*週\s*に?\s*(\d+)\s*回/))) return 7 * m[1] / m[2];
+  if ((m = t.match(/週\s*(\d+)\s*回/))) return 7 / m[1];
+  if (/毎週/.test(t)) return 7;
+  if (/毎月/.test(t)) return 30;
+  return null;
+}
+const MAP_COLOR = { ok: '#23704a', due: '#e07b00', none: '#8e8e93', plant: '#6b4f2a', base: '#1f5fbf' };
+function navUrl(to, from) {
+  return `https://www.google.com/maps/dir/?api=1&travelmode=driving${from ? `&origin=${pt(from)}` : ''}&destination=${pt(to)}`;
+}
+route(/^\/map$/, async () => {
+  const d = D();
+  setHeader('取引先マップ', { back: '/master', backLabel: '名簿' }); setTab('master');
+  view.classList.add('mapmode');
+  view.innerHTML = `
+    <div class="mapwrap">
+      <div id="map" class="map"></div>
+      <div class="map-legend">
+        <span><i style="background:${MAP_COLOR.ok}"></i>店舗</span>
+        <span><i style="background:${MAP_COLOR.due}"></i>そろそろ清掃</span>
+        <span><i style="background:${MAP_COLOR.none}"></i>回収なし</span>
+        <span><i style="background:${MAP_COLOR.plant}"></i>処分先</span>
+        <span><i style="background:${MAP_COLOR.base}"></i>会社</span>
+      </div>
+      <div class="map-msg" id="map-msg" hidden></div>
+    </div>`;
+  const L = await loadLeaflet().catch(() => null);
+  if (location.hash !== '#/map') return;
+  if (!L) { $('#map').innerHTML = '<p class="empty">地図を読み込めませんでした。電波のよいところで開き直してください。</p>'; return; }
+  const map = mapObj = L.map('map', { zoomControl: false, attributionControl: true }).setView([35.18, 136.9], 9);
+  L.control.zoom({ position: 'bottomright' }).addTo(map);
+  L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', {
+    maxZoom: 18, attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a>',
+  }).addTo(map);
+  const syncLabels = () => map.getContainer().classList.toggle('lbl-on', map.getZoom() >= 11);
+  map.on('zoomend', syncLabels); syncLabels();
+  map.on('popupopen', () => $('.map-legend')?.classList.add('off'));
+  map.on('popupclose', () => $('.map-legend')?.classList.remove('off'));
+
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  let base = d.settings.base;
+  const pts = [];
+  const msg = $('#map-msg');
+  const say = t => { msg.textContent = t || ''; msg.hidden = !t; };
+  const pin = (x, color, label, popup, big) => {
+    const m = L.circleMarker([x.lat, x.lng], { radius: big ? 10 : 8, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1 }).addTo(map);
+    m.bindTooltip(esc(label), { permanent: true, direction: 'right', offset: [8, 0], className: 'map-lbl' });
+    m.bindPopup(popup, { maxWidth: 280, minWidth: 220, autoPanPaddingTopLeft: [10, 20], autoPanPaddingBottomRight: [10, 20] });
+    pts.push([x.lat, x.lng]);
+    return m;
+  };
+  const navBtns = x => `
+    ${base && Number.isFinite(base.lat) ? `<a class="mbtn pri" href="${navUrl(x, base)}" target="_blank" rel="noopener">会社からナビ</a>` : ''}
+    <a class="mbtn${base && Number.isFinite(base.lat) ? '' : ' pri'}" href="${navUrl(x)}" target="_blank" rel="noopener">今いる場所からナビ</a>`;
+  const addClient = c => {
+    const l = lastVisit(c.id);
+    const n = l ? J.diffDays(J.parseYmd(l), today) : null;
+    const cyc = cycleDays(c.cycle);
+    const st = n == null ? 'none' : cyc && n >= cyc - 2 ? 'due' : 'ok';
+    pin(c, MAP_COLOR[st], c.name, `
+      <div class="mpop">
+        <div class="mt">${esc(clientName(c.id))}</div>
+        <div class="ms">${esc([c.addr, c.tel].filter(Boolean).join('・'))}</div>
+        <div class="ms">${esc([c.trap && `トラップ ${c.trap}`, c.cycle && `清掃 ${c.cycle}`].filter(Boolean).join('・'))}</div>
+        <div class="ms${st === 'due' ? ' due' : ''}">${n == null ? 'まだ回収なし' : `前回 ${md(l)}（${n === 0 ? '今日' : `${n}日前`}）`}${st === 'due' ? '・そろそろ清掃' : ''}</div>
+        ${c.memo ? `<div class="ms">${esc(c.memo)}</div>` : ''}
+        <div class="mbtns">${navBtns(c)}
+          ${c.tel ? `<a class="mbtn" href="tel:${esc(c.tel.replace(/[^\d+]/g, ''))}">電話する</a>` : ''}
+          <a class="mbtn" href="#/day/job/new/c/${c.id}">作業を記録</a>
+          <a class="mbtn" href="#/master/clients/${c.id}">店舗の情報</a></div>
+      </div>`);
+  };
+  const addPlant = p => pin(p, MAP_COLOR.plant, p.name, `
+      <div class="mpop">
+        <div class="mt">${esc(p.name)}</div>
+        <div class="ms">${esc([p.addr, p.tel].filter(Boolean).join('・'))}</div>
+        ${p.memo ? `<div class="ms">${esc(p.memo)}</div>` : ''}
+        <div class="mbtns">${navBtns(p)}<a class="mbtn" href="#/master/plants/${p.id}">処分先の情報</a></div>
+      </div>`);
+  const addBase = () => base && Number.isFinite(base.lat) && pin(base, MAP_COLOR.base, '会社', `
+      <div class="mpop"><div class="mt">会社（出発地）</div><div class="ms">${esc(base.addr || '')}</div></div>`, true);
+  const fit = () => { if (pts.length > 1) map.fitBounds(pts, { padding: [40, 40], maxZoom: 14 }); else if (pts.length) map.setView(pts[0], 13); };
+
+  // 会社の場所（設定の出発地）
+  if (base?.addr && !Number.isFinite(base.lat)) {
+    const g = await geocode('', base.addr).catch(() => null);
+    if (g) { base = { addr: base.addr, ...g }; if (S.isAdmin()) S.setCompany({ settings: { ...d.settings, base } }); }
+  }
+  addBase();
+  const todo = [];
+  for (const c of d.clients) (Number.isFinite(c.lat) && c.geoKey === `${c.pref || ''}|${c.addr || ''}` ? addClient(c) : todo.push(['clients', c]));
+  for (const p of d.plants) (Number.isFinite(p.lat) && p.geoKey === `${p.pref || ''}|${p.addr || ''}` ? addPlant(p) : todo.push(['plants', p]));
+  fit();
+  // まだ場所が分からない所を調べる
+  const lost = [];
+  for (let i = 0; i < todo.length; i++) {
+    if (mapObj !== map) return;
+    const [list, x] = todo[i];
+    if (!x.addr) { lost.push(x); continue; }
+    say(`場所を調べています（${i + 1}/${todo.length}）`);
+    const y = await placeOf(list, x);
+    if (mapObj !== map) return;
+    if (y) (list === 'clients' ? addClient : addPlant)(y); else lost.push(x);
+  }
+  if (todo.length) fit();
+  say(lost.length ? `住所から場所が分からない所：${lost.map(x => x.name).join('、')}（名簿で住所を確かめてください）` : '');
+  if (!pts.length && !lost.length) say('店舗がまだありません。名簿から追加してください。');
+  if (!(base && Number.isFinite(base.lat)) && S.isAdmin()) say((msg.textContent ? msg.textContent + '\n' : '') + '会社の住所を「設定」の出発地に入れると、会社からのナビが使えます。');
+});
+
+// =========================================================
 // アルコールチェック
 // =========================================================
 const ALC_METHODS = ['対面', 'ビデオ通話', '電話（声の調子を確認）', 'その他'];
@@ -1175,6 +1307,7 @@ function renderMaster() {
   } else groups = [['', list]];
   view.innerHTML = `
     <div class="pad-t">${seg('mt', Object.entries(MASTER).map(([k, v]) => [k, v.label]), t)}</div>
+    ${t === 'clients' || t === 'plants' ? '<div class="group" style="margin-top:12px"><a class="r nav" href="#/map"><span class="mapic" aria-hidden="true"></span><div class="main"><div class="t">取引先マップ</div><div class="s">地図で場所を見て、タップでナビ</div></div></a></div>' : ''}
     ${list.length ? groups.map(([p, xs]) => `
       <div class="sh"><span>${esc(p)}</span><span>${xs.length}件</span></div>
       <div class="group">${xs.map(x => `

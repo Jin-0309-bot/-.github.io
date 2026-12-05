@@ -387,3 +387,35 @@ input[readonly] { color: var(--muted) !important; }
 .stop.done .t { color: var(--muted); }
 .chkrow { cursor: pointer; }
 .chkrow input[type=checkbox] { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+
+/* ---------- 取引先マップ ---------- */
+main.mapmode { max-width: none; padding: 0; }
+.mapwrap { position: relative; height: calc(100dvh - var(--bar-h) - env(safe-area-inset-top) - var(--tab-h) - env(safe-area-inset-bottom)); }
+.map { position: absolute; inset: 0; background: #e8e8e4; z-index: 0; }
+.map .empty { padding-top: 40vh; }
+.map-legend {
+  position: absolute; left: 10px; top: 10px; z-index: 500; display: flex; flex-wrap: wrap; gap: 4px 10px; max-width: calc(100% - 20px);
+  background: color-mix(in srgb, var(--group) 92%, transparent); border-radius: 10px; padding: 6px 10px; font-size: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.15);
+}
+.map-legend span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.map-legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; border: 1.5px solid #fff; box-shadow: 0 0 0 .5px rgba(0,0,0,.3); }
+.map-msg {
+  position: absolute; left: 10px; right: 10px; bottom: 26px; z-index: 500; white-space: pre-line;
+  background: var(--group); border-radius: 10px; padding: 8px 12px; font-size: 13px; color: var(--muted); box-shadow: 0 1px 4px rgba(0,0,0,.15);
+}
+.map .map-lbl { display: none; background: rgba(255,255,255,.9); border: 0; box-shadow: 0 0 2px rgba(0,0,0,.3); padding: 1px 5px; font-size: 11px; color: #222; }
+.map .map-lbl::before { display: none; }
+.map.lbl-on .map-lbl { display: block; }
+.map .leaflet-popup-content { margin: 12px 14px; font-size: 14px; line-height: 1.45; }
+.mpop .mt { font-weight: 600; font-size: 16px; margin-bottom: 2px; }
+.mpop .ms { color: #555; font-size: 13px; }
+.mpop .ms.due { color: #c46a00; font-weight: 600; }
+.mpop .mbtns { display: grid; gap: 6px; margin-top: 10px; }
+.map .leaflet-popup-content a.mbtn {
+  display: block; text-align: center; padding: 9px; border-radius: 9px; background: #eef4f0; color: #23704a; font-weight: 600; text-decoration: none;
+}
+.map .leaflet-popup-content a.mbtn.pri { background: #23704a; color: #fff; }
+.mapic { width: 30px; height: 30px; border-radius: 8px; background: var(--accent); flex: none; margin-right: 12px;
+  -webkit-mask: none; position: relative; }
+.mapic::after { content: ""; position: absolute; left: 10px; top: 6px; width: 10px; height: 10px; border: 2.2px solid #fff; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }
+.map-legend.off { display: none; }

@@ -20,3 +20,5 @@ setsuyaku setsuyaku_003_curry_udon 2026-12-04 17:32 https://www.instagram.com/p/
 side side_003_caprese 2026-12-05 17:31 https://www.instagram.com/p/Dgj2x3bGj68/
 don don_003_yakiudon 2026-12-05 17:32 https://www.instagram.com/p/Dgj21_MmkbU/
 zakki zakki_003_hakusai_erabikata 2026-12-05 17:32 https://www.instagram.com/p/Dgj25t-Glie/
+main main_003_mabodofu 2026-12-06 17:31 https://www.instagram.com/p/Dgmbjhemi4c/
+dessert dessert_003_pannacotta 2026-12-06 17:31 https://www.instagram.com/p/Dgmbm2Amh4Y/

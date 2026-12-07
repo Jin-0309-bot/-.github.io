@@ -31,3 +31,4 @@ E24 2026-12-05 19:01 https://www.instagram.com/reel/DgkBEWRtjMX/
 E25 2026-12-06 12:01 https://www.instagram.com/reel/Dgl1zVMq9oY/
 E26 2026-12-06 19:01 https://www.instagram.com/reel/Dgml3UqiP0z/
 E27 2026-12-07 12:01 https://www.instagram.com/reel/Dgoam1xqeat/
+E28 2026-12-07 19:01 https://www.instagram.com/reel/DgpKqJwzHNP/

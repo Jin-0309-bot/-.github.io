@@ -1,7 +1,7 @@
 """トライアルリールを1本投稿する（GitHub Actions から実行）。
 トライアルリールは、まずフォロワー以外の人にだけ表示され、反応がよければ Instagram が自動でフォロワーにも公開する
 （graduation_strategy=SS_PERFORMANCE）。
-trial_queue.txt の順に、trial_posted.txt にまだない回を1本選び、videos/<ID>.mp4 と trial_captions.json の説明文で投稿する。
+trial_queue.txt に順番が書いてあればその順に、なければまだ出していない動画からランダムに1本選び、videos/<ID>.mp4 と trial_captions.json の説明文で投稿する。
 毎日の投稿（post.py・posted.txt）とは記録を分けている。フォロワーにも公開された回を trial_graduated.txt に書くと、post.py が毎日の投稿で飛ばす。"""
 import json, os, sys, time, urllib.parse, urllib.request, urllib.error
 from datetime import datetime, timezone, timedelta
@@ -26,7 +26,17 @@ lines = [l.split() for l in posted_file.read_text().splitlines() if l.strip()] i
 posted = {l[0] for l in lines}
 todo = [v for v in queue if v not in posted]
 if not todo:
-    print("トライアルの予定はすべて投稿済みです"); sys.exit(0)
+    # 決めた順番がないとき（ふだん）は、まだ出していない動画からランダムに1本選ぶ。
+    # 候補＝毎日の投稿でまだ出ていない回（姉妹アカウント紹介 P は除く）＋ trial_captions.json の回（料理クイズなど）
+    import random
+    done = {l.split()[0] for l in (here / "posted.txt").read_text().splitlines() if l.strip()}
+    main = [l.strip() for l in (here / "queue.txt").read_text().splitlines() if l.strip()]
+    extra = list(json.loads((here / "trial_captions.json").read_text()))
+    pool = [v for v in dict.fromkeys(main + extra)
+            if v not in done and v not in posted and not v.startswith("P") and (here / "videos" / f"{v}.mp4").exists()]
+    if not pool:
+        print("トライアルで出せる動画がもうありません"); sys.exit(0)
+    todo = [random.choice(pool)]
 # 朝の枠（0〜14時台）と夜の枠（15〜23時台）に1本ずつ。同じ枠で2本出さない（遅れて来た実行や手動実行と重なったとき用）。
 # force を付けたときだけ無視する
 def slot(d, hm): return (d, "朝" if int(hm.split(":")[0]) < 15 else "夜")

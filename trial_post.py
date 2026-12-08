@@ -32,8 +32,10 @@ if not todo:
     done = {l.split()[0] for l in (here / "posted.txt").read_text().splitlines() if l.strip()}
     main = [l.strip() for l in (here / "queue.txt").read_text().splitlines() if l.strip()]
     extra = list(json.loads((here / "trial_captions.json").read_text()))
+    # 毎日の投稿で近いうち（約1か月＝60本以内）に出る回は、トライアルと時期が重ならないように選ばない
+    soon = set([v for v in main if v not in done][:60])
     pool = [v for v in dict.fromkeys(main + extra)
-            if v not in done and v not in posted and not v.startswith("P") and (here / "videos" / f"{v}.mp4").exists()]
+            if v not in done and v not in posted and v not in soon and not v.startswith("P") and (here / "videos" / f"{v}.mp4").exists()]
     if not pool:
         print("トライアルで出せる動画がもうありません"); sys.exit(0)
     todo = [random.choice(pool)]

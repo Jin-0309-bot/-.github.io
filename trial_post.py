@@ -20,6 +20,15 @@ def call(method, url, params=None, data=None, headers=None):
     except urllib.error.HTTPError as e:
         raise RuntimeError(f"API error {e.code}: {e.read().decode(errors='replace')}")
 
+# トライアルリールは、プロアカウントならフォロワー200人以上で使える。足りないうちは何もしないで終わる
+MIN_FOLLOWERS = 200
+try:
+    fc = call("GET", f"{API}/{IG}", params=dict(fields="followers_count", access_token=TOKEN)).get("followers_count", 0)
+except RuntimeError as e:
+    print(f"フォロワー数を確かめられませんでした（今回は休み）：{e}"); sys.exit(0)
+if fc < MIN_FOLLOWERS:
+    print(f"フォロワー {fc} 人。{MIN_FOLLOWERS} 人になったらトライアルを始めます（今回は休み）"); sys.exit(0)
+
 queue = [l.strip() for l in (here / "trial_queue.txt").read_text().splitlines() if l.strip() and not l.startswith("#")]
 posted_file = here / "trial_posted.txt"
 lines = [l.split() for l in posted_file.read_text().splitlines() if l.strip()] if posted_file.exists() else []
@@ -80,6 +89,8 @@ for attempt in range(1, 4):
         cid = prepare(); break
     except RuntimeError as e:
         print(f"{attempt}回目の準備に失敗：{e}")
+        if "2207081" in str(e):  # トライアルリールの条件（フォロワー数など）をまだ満たしていない
+            print("トライアルリールの条件をまだ満たしていないので、今回は休みます"); sys.exit(0)
         if attempt == 3: sys.exit("3回やり直しても準備できませんでした")
         time.sleep(60)
 try: pub = call("POST", f"{API}/{IG}/media_publish", data=urllib.parse.urlencode(dict(creation_id=cid, access_token=TOKEN)).encode())

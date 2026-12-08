@@ -1,0 +1,48 @@
+name: Instagram トライアルリール自動投稿
+
+on:
+  # 手動で今すぐ1本出したいとき用
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "今日すでに出していても、もう1本出す（ふだんは false）"
+        type: boolean
+        default: false
+  # 火曜・金曜の 21:07（日本時間）。GitHub の時刻指定は遅れることがあるが、
+  # trial_post.py が「同じ日に2本出さない」ので、遅れて来ても二重投稿しない
+  schedule:
+    - cron: "7 12 * * 2,5"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: instagram-reels   # 毎日の投稿と同時に動かない（記録の push がぶつからないように）
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: reels-videos
+      - name: トライアルリールを1本投稿する
+        env:
+          FORCE: ${{ github.event.inputs.force == 'true' && 'true' || 'false' }}
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: "17841445779613440"
+        run: python3 trial_post.py
+      - name: 投稿記録を保存する
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add trial_posted.txt 2>/dev/null || exit 0
+          git commit -m "トライアル投稿記録を更新" || exit 0
+          for i in 1 2 3 4 5; do
+            git pull --rebase origin reels-videos && git push origin HEAD:reels-videos && exit 0
+            sleep $((i * 10))
+          done
+          exit 1

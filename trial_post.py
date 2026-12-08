@@ -27,10 +27,12 @@ posted = {l[0] for l in lines}
 todo = [v for v in queue if v not in posted]
 if not todo:
     print("トライアルの予定はすべて投稿済みです"); sys.exit(0)
-# 同じ日に2本出さない（遅れて来た実行や、手動実行と重なったとき用）。force を付けたときだけ無視する
-today = datetime.now(JST).date()
-if os.environ.get("FORCE") != "true" and lines and lines[-1][1] == today.isoformat():
-    print(f"今日はもうトライアルを投稿済みです（{' '.join(lines[-1][:3])}）"); sys.exit(0)
+# 朝の枠（0〜14時台）と夜の枠（15〜23時台）に1本ずつ。同じ枠で2本出さない（遅れて来た実行や手動実行と重なったとき用）。
+# force を付けたときだけ無視する
+def slot(d, hm): return (d, "朝" if int(hm.split(":")[0]) < 15 else "夜")
+now = datetime.now(JST)
+if os.environ.get("FORCE") != "true" and lines and slot(lines[-1][1], lines[-1][2]) == slot(now.date().isoformat(), f"{now:%H:%M}"):
+    print(f"この枠はもうトライアルを投稿済みです（{' '.join(lines[-1][:3])}）"); sys.exit(0)
 
 vid = todo[0]
 tc = json.loads((here / "trial_captions.json").read_text())

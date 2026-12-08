@@ -1,0 +1,69 @@
+"""トライアルリールを1本投稿する（GitHub Actions から実行）。
+トライアルリールは、まずフォロワー以外の人にだけ表示され、反応がよければ Instagram が自動でフォロワーにも公開する
+（graduation_strategy=SS_PERFORMANCE）。
+trial_queue.txt の順に、trial_posted.txt にまだない回を1本選び、videos/<ID>.mp4 と trial_captions.json の説明文で投稿する。
+毎日の投稿（post.py・posted.txt）とは記録を分けているので、毎日の 12時・19時の投稿には影響しない。"""
+import json, os, sys, time, urllib.parse, urllib.request, urllib.error
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+
+API = "https://graph.facebook.com/v24.0"
+here = Path(__file__).parent
+TOKEN, IG = os.environ["IG_TOKEN"], os.environ["IG_USER_ID"]
+JST = timezone(timedelta(hours=9))
+
+def call(method, url, params=None, data=None, headers=None):
+    if params: url += ("&" if "?" in url else "?") + urllib.parse.urlencode(params)
+    req = urllib.request.Request(url, data=data, method=method, headers=headers or {})
+    try:
+        with urllib.request.urlopen(req, timeout=300) as r: return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"API error {e.code}: {e.read().decode(errors='replace')}")
+
+queue = [l.strip() for l in (here / "trial_queue.txt").read_text().splitlines() if l.strip() and not l.startswith("#")]
+posted_file = here / "trial_posted.txt"
+lines = [l.split() for l in posted_file.read_text().splitlines() if l.strip()] if posted_file.exists() else []
+posted = {l[0] for l in lines}
+todo = [v for v in queue if v not in posted]
+if not todo:
+    print("トライアルの予定はすべて投稿済みです"); sys.exit(0)
+# 同じ日に2本出さない（遅れて来た実行や、手動実行と重なったとき用）。force を付けたときだけ無視する
+today = datetime.now(JST).date()
+if os.environ.get("FORCE") != "true" and lines and lines[-1][1] == today.isoformat():
+    print(f"今日はもうトライアルを投稿済みです（{' '.join(lines[-1][:3])}）"); sys.exit(0)
+
+vid = todo[0]
+caption = json.loads((here / "trial_captions.json").read_text())[vid]
+video = here / "videos" / f"{vid}.mp4"
+size = video.stat().st_size
+print(f"トライアルで投稿する回：{vid}（{size} bytes）")
+
+def prepare():
+    c = call("POST", f"{API}/{IG}/media", data=urllib.parse.urlencode(dict(
+        media_type="REELS", upload_type="resumable", caption=caption, thumb_offset="2500",
+        trial_params=json.dumps({"graduation_strategy": "SS_PERFORMANCE"}),
+        access_token=TOKEN)).encode())
+    cid, uri = c["id"], c["uri"]
+    up = call("POST", uri, data=video.read_bytes(),
+              headers={"Authorization": f"OAuth {TOKEN}", "offset": "0", "file_size": str(size)})
+    if not up.get("success"): raise RuntimeError(f"アップロード失敗：{up}")
+    for _ in range(60):
+        st = call("GET", f"{API}/{cid}", params=dict(fields="status_code,status", access_token=TOKEN))
+        if st.get("status_code") == "FINISHED": return cid
+        if st.get("status_code") in ("ERROR", "EXPIRED"): raise RuntimeError(f"処理エラー：{st}")
+        time.sleep(10)
+    raise RuntimeError("処理が10分で終わりませんでした")
+for attempt in range(1, 4):
+    try:
+        cid = prepare(); break
+    except RuntimeError as e:
+        print(f"{attempt}回目の準備に失敗：{e}")
+        if attempt == 3: sys.exit("3回やり直しても準備できませんでした")
+        time.sleep(60)
+try: pub = call("POST", f"{API}/{IG}/media_publish", data=urllib.parse.urlencode(dict(creation_id=cid, access_token=TOKEN)).encode())
+except RuntimeError as e: sys.exit(f"公開に失敗：{e}")
+try: info = call("GET", f"{API}/{pub['id']}", params=dict(fields="permalink", access_token=TOKEN))
+except RuntimeError: info = {}
+now = datetime.now(JST)
+with posted_file.open("a") as f: f.write(f"{vid} {now:%Y-%m-%d} {now:%H:%M} {info.get('permalink', '')}\n")
+print(f"トライアルで投稿しました：{vid} {info.get('permalink', '')}（残り {len(todo) - 1} 本）")

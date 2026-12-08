@@ -25,3 +25,6 @@ dessert dessert_003_pannacotta 2026-12-06 17:31 https://www.instagram.com/p/Dgmb
 pasta pasta_004_kinoko_wafu 2026-12-07 17:31 https://www.instagram.com/p/DgpAW3dnMuC/
 soup soup_004_kakitamajiru 2026-12-07 17:32 https://www.instagram.com/p/DgpAbz7Dakl/
 setsuyaku setsuyaku_004_moyashi_tsukune 2026-12-07 17:32 https://www.instagram.com/p/DgpAgGSHNBb/
+side side_004_kabocha 2026-12-08 17:31 https://www.instagram.com/p/DgrlLdRGmgP/
+don don_004_omurice 2026-12-08 17:32 https://www.instagram.com/p/DgrlPckmhXm/
+zakki zakki_004_renji_souji 2026-12-08 17:32 https://www.instagram.com/p/DgrlUMwmhqC/

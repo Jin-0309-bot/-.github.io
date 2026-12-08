@@ -8,10 +8,10 @@ on:
         description: "今日すでに出していても、もう1本出す（ふだんは false）"
         type: boolean
         default: false
-  # 火曜・金曜の 21:07（日本時間）。GitHub の時刻指定は遅れることがあるが、
+  # 毎日 21:07（日本時間）。GitHub の時刻指定は遅れることがあるが、
   # trial_post.py が「同じ日に2本出さない」ので、遅れて来ても二重投稿しない
   schedule:
-    - cron: "7 12 * * 2,5"
+    - cron: "7 12 * * *"
 
 permissions:
   contents: write

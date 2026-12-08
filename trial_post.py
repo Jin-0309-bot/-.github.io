@@ -2,7 +2,7 @@
 トライアルリールは、まずフォロワー以外の人にだけ表示され、反応がよければ Instagram が自動でフォロワーにも公開する
 （graduation_strategy=SS_PERFORMANCE）。
 trial_queue.txt の順に、trial_posted.txt にまだない回を1本選び、videos/<ID>.mp4 と trial_captions.json の説明文で投稿する。
-毎日の投稿（post.py・posted.txt）とは記録を分けている。トライアルで出した回は、post.py が毎日の投稿で飛ばす。"""
+毎日の投稿（post.py・posted.txt）とは記録を分けている。フォロワーにも公開された回を trial_graduated.txt に書くと、post.py が毎日の投稿で飛ばす。"""
 import json, os, sys, time, urllib.parse, urllib.request, urllib.error
 from datetime import datetime, timezone, timedelta
 from pathlib import Path

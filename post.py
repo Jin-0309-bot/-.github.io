@@ -20,6 +20,9 @@ def call(method, url, params=None, data=None, headers=None):
 queue = [l.strip() for l in (here / "queue.txt").read_text().splitlines() if l.strip()]
 posted_file = here / "posted.txt"
 posted = {l.split()[0] for l in posted_file.read_text().splitlines() if l.strip()} if posted_file.exists() else set()
+# トライアルリールで出した回（trial_posted.txt）は、毎日の投稿では出さない（同じ動画の二重投稿を防ぐ）
+_tp = here / "trial_posted.txt"
+if _tp.exists(): posted |= {l.split()[0] for l in _tp.read_text().splitlines() if l.strip()}
 todo = [v for v in queue if v not in posted]
 if not todo:
     print("すべて投稿済みです"); sys.exit(0)

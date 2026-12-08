@@ -2,7 +2,7 @@
 トライアルリールは、まずフォロワー以外の人にだけ表示され、反応がよければ Instagram が自動でフォロワーにも公開する
 （graduation_strategy=SS_PERFORMANCE）。
 trial_queue.txt の順に、trial_posted.txt にまだない回を1本選び、videos/<ID>.mp4 と trial_captions.json の説明文で投稿する。
-毎日の投稿（post.py・posted.txt）とは記録を分けているので、毎日の 12時・19時の投稿には影響しない。"""
+毎日の投稿（post.py・posted.txt）とは記録を分けている。トライアルで出した回は、post.py が毎日の投稿で飛ばす。"""
 import json, os, sys, time, urllib.parse, urllib.request, urllib.error
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
@@ -33,7 +33,15 @@ if os.environ.get("FORCE") != "true" and lines and lines[-1][1] == today.isoform
     print(f"今日はもうトライアルを投稿済みです（{' '.join(lines[-1][:3])}）"); sys.exit(0)
 
 vid = todo[0]
-caption = json.loads((here / "trial_captions.json").read_text())[vid]
+tc = json.loads((here / "trial_captions.json").read_text())
+if vid in tc:
+    caption = tc[vid]
+else:  # 毎日の投稿用に作ってある回（IT・お金など）は、post.py と同じくコメントのお願いを足して使う
+    _ls = json.loads((here / "captions.json").read_text())[vid].split("\n")
+    for _i, _l in enumerate(_ls):
+        if _l.startswith("A：") and "B：" in _l:
+            _ls.insert(_i + 1, "あなたはA？B？コメントで教えてね👇"); break
+    caption = "\n".join(_ls)
 video = here / "videos" / f"{vid}.mp4"
 size = video.stat().st_size
 print(f"トライアルで投稿する回：{vid}（{size} bytes）")

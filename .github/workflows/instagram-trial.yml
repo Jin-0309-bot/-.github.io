@@ -5,13 +5,14 @@ on:
   workflow_dispatch:
     inputs:
       force:
-        description: "今日すでに出していても、もう1本出す（ふだんは false）"
+        description: "この枠ですでに出していても、もう1本出す（ふだんは false）"
         type: boolean
         default: false
-  # 毎日 21:07（日本時間）。GitHub の時刻指定は遅れることがあるが、
-  # trial_post.py が「同じ日に2本出さない」ので、遅れて来ても二重投稿しない
+  # 毎日 7:07 と 21:07（日本時間）。GitHub の時刻指定は遅れることがあるが、
+  # trial_post.py が「朝・夜の枠に1本ずつ」で判断するので、遅れて来ても二重投稿しない
   schedule:
-    - cron: "7 12 * * *"
+    - cron: "7 22 * * *"    # 7:07（日本時間）
+    - cron: "7 12 * * *"    # 21:07（日本時間）
 
 permissions:
   contents: write

@@ -46,7 +46,9 @@ caption = json.loads((here / "captions.json").read_text())[vid]
 _ls = caption.split("\n")
 for _i, _l in enumerate(_ls):
     if _l.startswith("A：") and "B：" in _l:
-        _ls.insert(_i + 1, "あなたはA？B？コメントで教えてね👇"); break
+        _ls.insert(_i + 1, "あなたはA？B？コメントで教えてね👇")
+        # プロフィールへの入口（ほかのクイズ・フォローにつなげる）
+        _ls.insert(_i + 2, "毎日12時・19時に出題！ほかのクイズはプロフィールから👉 @30byo_lab"); break
 caption = "\n".join(_ls)
 video = here / "videos" / f"{vid}.mp4"
 size = video.stat().st_size

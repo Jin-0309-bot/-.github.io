@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>英検2級 34日チェック表</title>
+<meta name="claude:search" content="英検2級の一次試験（ReadingとWriting）に向けた、12月14日から1月16日までの34日間の日別学習チェック表。各日の勉強時間の目安とやることが並び、終わった項目をタップしてチェックすると進み具合のバーが伸びる。今日の日付が強調され、本番までの残り日数も表示される。学習計画表、勉強スケジュール、To-doリストのような画面。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#111318);--ink:light-dark(#15171c,#eef0f4);--mute:light-dark(#5d6370,#a3a9b6);
+--line:light-dark(#e2e5ec,#2a2e38);--card:light-dark(#f5f7fb,#1a1d24);
+--main:light-dark(#2346d6,#7d96ff);--band:light-dark(#2346d6,#1b2a6b);--on:#ffffff;
+--acc:light-dark(#e8441f,#ff7a57);--done:light-dark(#dfe6ff,#25305c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+html{scroll-padding-top:120px}
+.top{background:var(--band);color:var(--on);padding:28px 16px 22px}
+.wrap{max-width:860px;margin:0 auto;padding:0 16px}
+.top .wrap{padding:0}
+h1{font-size:clamp(30px,7vw,46px);line-height:1.05;margin:0 0 6px;font-weight:900}
+.sub{margin:0;opacity:.9}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:20px}
+.stat b{display:block;font-size:clamp(34px,9vw,52px);line-height:1;font-weight:900}
+.stat span{font-size:14px;opacity:.9}
+.bar{height:10px;background:rgba(255,255,255,.25);border-radius:6px;overflow:hidden;margin-top:16px}
+.bar i{display:block;height:100%;background:#fff;width:0;transition:width .3s}
+.tools{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.tools .wrap{display:flex;gap:8px;align-items:center;padding-block:10px;flex-wrap:wrap}
+button{font:inherit;color:inherit}
+.btn{min-height:44px;padding:0 16px;border-radius:22px;border:1.5px solid var(--main);background:none;color:var(--main);font-weight:700;cursor:pointer}
+.btn[aria-pressed=true]{background:var(--main);color:var(--bg)}
+.sync{margin-left:auto;font-size:13px;color:var(--mute)}
+.phase{margin:34px 0 8px}
+.phase h2{font-size:24px;line-height:1.2;margin:0;font-weight:900}
+.phase p{margin:2px 0 8px;color:var(--mute);font-size:15px}
+.pbar{height:6px;background:var(--line);border-radius:4px;overflow:hidden}
+.pbar i{display:block;height:100%;background:var(--main);width:0;transition:width .3s}
+.day{background:var(--card);border-radius:14px;margin:12px 0;padding:12px 14px;border:2px solid transparent}
+.day.today{border-color:var(--acc)}
+.day.all{background:var(--done)}
+.day header{display:flex;align-items:center;gap:12px}
+.date{display:flex;align-items:baseline;gap:4px;width:5.2em;flex:none}
+.date b{font-size:22px;font-weight:900}
+.date span{font-size:14px;color:var(--mute)}
+.sat .date span{color:var(--main)}.sun .date span{color:var(--acc)}
+.meta{flex:1;display:flex;flex-wrap:wrap;gap:2px 10px;font-size:14px;color:var(--mute)}
+.meta .kind{color:var(--ink);font-weight:700}
+.tag{font-size:12px;font-weight:700;color:var(--on);background:var(--acc);border-radius:10px;padding:1px 8px}
+.tag.now{background:var(--main)}
+.cnt{font-weight:900;font-size:15px;flex:none}
+.day ul{list-style:none;margin:8px 0 0;padding:0}
+.task{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:6px 4px;border:0;background:none;text-align:left;cursor:pointer;border-radius:8px}
+.task:focus-visible,.btn:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.box{width:24px;height:24px;flex:none;border:2px solid var(--main);border-radius:6px;display:grid;place-items:center}
+.task[aria-pressed=true] .box{background:var(--main)}
+.task[aria-pressed=true] .box::after{content:"";width:6px;height:12px;border:solid var(--bg);border-width:0 3px 3px 0;transform:translateY(-2px) rotate(45deg)}
+.task[aria-pressed=true] .tx{color:var(--mute);text-decoration:line-through}
+.rest{margin:6px 0 2px;color:var(--mute);font-size:15px}
+.hide-done .day.all{display:none}
+.note{color:var(--mute);font-size:13px;margin:30px 0 40px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<section class="top"><div class="wrap">
+<h1>英検2級 34日チェック表</h1>
+<p class="sub">12/14〜1/16　Reading と Writing を仕上げる</p>
+<div class="stats">
+<div class="stat"><b id="left">—</b><span>本番（1/16 土 午後）まで</span></div>
+<div class="stat"><b id="pct">0%</b><span id="cntAll">0 / 0 項目</span></div>
+</div>
+<div class="bar"><i id="barAll"></i></div>
+</div></section>
+<nav class="tools"><div class="wrap">
+<button class="btn" id="goToday" type="button">今日へ</button>
+<button class="btn" id="hideDone" type="button" aria-pressed="false">終わった日を隠す</button>
+<span class="sync" id="sync">この端末に保存</span>
+</div></nav>
+<main class="wrap" id="list"></main>
+<div class="wrap"><p class="note">最低限セット＝Writing1本（意見論述と要約を交互に）・長文1題・単語の復習。過去問は85分を計って解く。</p></div>
+<script>
+{
+const PH=[
+{n:"第1期　土台づくり",s:"12/14〜12/23　Writingの型と単語「でる度A」"},
+{n:"第2期　型を定着させる",s:"12/24〜12/31　冬休み前半、過去問②③"},
+{n:"第3期　本番形式に慣れる",s:"1/1〜1/7　年明け、過去問④"},
+{n:"第4期　仕上げ",s:"1/8〜1/16　過去問⑤⑥と総復習"}];
+const MIN=["Writing1本（意見論述と要約を交互に）","長文1題","単語の復習"];
+const D=[
+["12-14",0,"学校＋塾","3時間45分",["単語100語（でる度A）","意見論述の型を学ぶ","夜：単語の復習"]],
+["12-15",0,"学校＋生徒会","6時間",["単語100語","長文1題","意見論述の型の練習"]],
+["12-16",0,"午前授業＋部活","6時間25分",["単語100語","意見論述1本","長文1題"]],
+["12-17",0,"午前授業＋部活","6時間25分",["単語100語","要約の型を学ぶ","長文1題"]],
+["12-18",0,"午前授業＋部活","6時間25分",["単語100語","要約1本","長文1題"]],
+["12-19",0,"夕方に塾","9時間30分",["過去問①（85分を計って解く）","答え合わせと間違えた理由の分析","単語の復習"]],
+["12-20",0,"丸1日","12時間",["①で見つかった弱点の補強","意見論述1本","要約1本","長文2題","単語100語"]],
+["12-21",0,"午前授業＋塾","4時間10分",["単語100語","Writing1本","長文1題"]],
+["12-22",0,"午前授業","7時間55分",["単語100語","意見論述1本","要約1本","長文2題"]],
+["12-23",0,"終業式＋夜の予定","2時間",["単語の復習","書いたWritingの読み直し"]],
+["12-24",1,"丸1日","12時間",["過去問②（85分を計って解く）","答え合わせと間違えた理由の分析","Writingの書き直し","単語の復習"]],
+["12-25",1,"バイト","4時間20分",MIN],
+["12-26",1,"予定＋バイト","4時間",MIN],
+["12-27",1,"バイト","4時間20分",MIN],
+["12-28",1,"バイト（16時〜）","7時間30分",["長文3題","Writing1本","単語の復習"]],
+["12-29",1,"丸1日","12時間",["過去問③（85分を計って解く）","答え合わせと間違えた理由の分析","学校の課題","単語の復習"]],
+["12-30",1,"バイト（17時〜）","7時間50分",["長文3題","Writing1本","単語の復習"]],
+["12-31",1,"休み","0",[]],
+["01-01",2,"ほぼ休み","〜2時間",["単語の総復習"]],
+["01-02",2,"バイト","4時間20分",MIN],
+["01-03",2,"バイト","4時間25分",MIN],
+["01-04",2,"バイト","4時間20分",MIN],
+["01-05",2,"バイト（15:30まで）","7時間20分",["長文3題","意見論述1本","要約1本","単語の復習"]],
+["01-06",2,"バイト","4時間20分",MIN],
+["01-07",2,"丸1日","12時間",["過去問④（85分を計って解く）","答え合わせと間違えた理由の分析","学校の課題を仕上げる","単語の復習"]],
+["01-08",3,"始業式＋課題テスト","確認中",["単語の復習","Writingの読み直し"]],
+["01-09",3,"丸1日","12時間",["過去問⑤（85分を計って解く）","答え合わせと間違えた理由の分析","単語の復習"]],
+["01-10",3,"丸1日","12時間",["①〜⑤で間違えた問題をすべて解き直す","Writing1本","単語の復習"]],
+["01-11",3,"丸1日（祝日）","12時間",["過去問⑥（最後のリハーサル）","答え合わせと間違えた理由の分析","単語の復習"]],
+["01-12",3,"学校＋生徒会","6時間",["単語の総復習","Writingの型の確認"]],
+["01-13",3,"学校＋部活","4時間55分",["単語の総復習","Writingの型の確認"]],
+["01-14",3,"ベネッセのテスト","軽め",["単語（軽め）"]],
+["01-15",3,"学校","軽め",["単語と型の見直し","早く寝る"]],
+["01-16",3,"英検本番（午後）","—",["午前：単語を軽く見るだけ","英検本番"]]
+].map(([md,p,kind,h,t])=>{const[m,d]=md.split("-").map(Number);const y=m===12?2026:2027;
+const k=y+"-"+md;const dt=new Date(y,m-1,d);return{k,m,d,p,kind,h,t,w:"日月火水木金土"[dt.getDay()],wd:dt.getDay(),mock:t.some(x=>x.startsWith("過去問")),dt}});
+
+const LS="eiken2-checks-v1";let st={};
+try{st=JSON.parse(localStorage.getItem(LS)||"{}")}catch(e){}
+const has=(k,i)=>(st[k]||[]).includes(i);
+const now=new Date();const tk=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
+const list=document.getElementById("list");
+
+function card(x){
+ const n=x.t.length,c=x.t.filter((_,i)=>has(x.k,i)).length;
+ const cls=["day",x.k===tk?"today":"",n&&c===n?"all":"",x.wd===6?"sat":"",x.wd===0?"sun":""].join(" ");
+ const tags=(x.k===tk?'<span class="tag now">今日</span>':"")+(x.mock?'<span class="tag">過去問</span>':"");
+ const items=n?'<ul>'+x.t.map((s,i)=>`<li><button class="task" type="button" data-k="${x.k}" data-i="${i}" aria-pressed="${has(x.k,i)}"><span class="box"></span><span class="tx">${s}</span></button></li>`).join("")+'</ul>':'<p class="rest">しっかり休む日</p>';
+ return `<article class="${cls}" id="d${x.k}"><header><div class="date"><b>${x.m}/${x.d}</b><span>${x.w}</span></div><div class="meta"><span class="kind">${x.kind}</span><span>${x.h==="0"?"勉強なし":x.h}</span>${tags}</div><span class="cnt">${n?c+"/"+n:""}</span></header>${items}</article>`;
+}
+function render(){
+ list.innerHTML=PH.map((p,pi)=>{const ds=D.filter(x=>x.p===pi);
+  return `<section><div class="phase"><h2>${p.n}</h2><p>${p.s}</p><div class="pbar"><i id="pb${pi}"></i></div></div>${ds.map(card).join("")}</section>`}).join("");
+ stats();
+}
+function stats(){
+ let all=0,done=0;
+ PH.forEach((_,pi)=>{let a=0,b=0;D.filter(x=>x.p===pi).forEach(x=>{a+=x.t.length;b+=x.t.filter((_,i)=>has(x.k,i)).length});
+  all+=a;done+=b;const el=document.getElementById("pb"+pi);if(el)el.style.width=(a?b/a*100:0)+"%"});
+ const pct=all?Math.round(done/all*100):0;
+ document.getElementById("pct").textContent=pct+"%";
+ document.getElementById("cntAll").textContent=done+" / "+all+" 項目";
+ document.getElementById("barAll").style.width=pct+"%";
+ const exam=new Date(2027,0,16),t0=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+ const left=Math.round((exam-t0)/864e5);
+ document.getElementById("left").textContent=left>0?"あと"+left+"日":left===0?"今日":"終了";
+}
+render();
+
+let db=null,uid=null;const q={};
+function save(k){
+ try{localStorage.setItem(LS,JSON.stringify(st))}catch(e){}
+ if(!db||!uid)return;
+ const done=(st[k]||[]).slice();
+ q[k]=(q[k]||Promise.resolve()).then(()=>db.doc("data/users/"+uid+"/"+k).set({k,done})).catch(()=>{document.getElementById("sync").textContent="保存に失敗（この端末には保存）"});
+}
+list.addEventListener("click",e=>{
+ const b=e.target.closest(".task");if(!b)return;
+ const k=b.dataset.k,i=+b.dataset.i;const a=new Set(st[k]||[]);
+ a.has(i)?a.delete(i):a.add(i);st[k]=[...a].sort();
+ const x=D.find(d=>d.k===k);const art=document.getElementById("d"+k);
+ art.outerHTML=card(x);stats();save(k);
+ const nb=document.querySelector(`.task[data-k="${k}"][data-i="${i}"]`);if(nb)nb.focus();
+});
+document.getElementById("goToday").addEventListener("click",()=>{
+ const t=document.getElementById("d"+tk)||document.getElementById("d"+(tk<D[0].k?D[0].k:D[D.length-1].k));
+ if(t)t.scrollIntoView({behavior:"smooth",block:"start"});
+});
+const hd=document.getElementById("hideDone");
+hd.addEventListener("click",()=>{const on=hd.getAttribute("aria-pressed")!=="true";hd.setAttribute("aria-pressed",on);document.body.classList.toggle("hide-done",on)});
+const td=document.getElementById("d"+tk);if(td)setTimeout(()=>td.scrollIntoView({block:"start"}),50);
+
+(async()=>{try{
+ if(!window.claude||!claude.use)return;
+ const [d,u]=await Promise.all([claude.use("db"),claude.use("user")]);
+ if(!d||!u)return;uid=await u.id();if(!uid)return;db=d;
+ document.getElementById("sync").textContent="読み込み中…";
+ db.collection("data/users/"+uid).onSnapshot(s=>{
+  s.docs.forEach(x=>{const v=x.data();const k=v.k||x.id;if(Array.isArray(v.done))st[k]=v.done.slice()});
+  try{localStorage.setItem(LS,JSON.stringify(st))}catch(e){}
+  render();
+  document.getElementById("sync").textContent="アカウントに保存（どの端末でも同じ）";
+ },()=>{document.getElementById("sync").textContent="この端末に保存"});
+}catch(e){}})();
+}
+</script>
+</body>
+</html>

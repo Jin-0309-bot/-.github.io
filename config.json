@@ -1,11 +1,6 @@
 {
  "start": "2026-11-28",
- "order": [
-  "don",
-  "dessert",
-  "setsuyaku",
-  "zakki"
- ],
+ "order": [],
  "accounts": {
   "pasta": {
    "name": "1分キッチン｜パスタ",
@@ -340,6 +335,10 @@
   "pasta→国語",
   "side→地理",
   "main→地学",
-  "soup→公民・暮らし"
+  "soup→公民・暮らし",
+  "don→古文",
+  "dessert→歴史",
+  "setsuyaku→生物",
+  "zakki→物理・化学"
  ]
 }

@@ -1,10 +1,6 @@
 {
  "start": "2026-11-28",
  "order": [
-  "pasta",
-  "side",
-  "main",
-  "soup",
   "don",
   "dessert",
   "setsuyaku",
@@ -339,5 +335,11 @@
     "zakki_034_su_daiyou"
    ]
   }
- }
+ },
+ "_教科別に移したアカウント": [
+  "pasta→国語",
+  "side→地理",
+  "main→地学",
+  "soup→公民・暮らし"
+ ]
 }

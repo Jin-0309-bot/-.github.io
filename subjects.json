@@ -10,8 +10,8 @@
     "N",
     "K"
    ],
-   "enabled": false,
-   "handle": ""
+   "enabled": true,
+   "handle": "30byo_kokugo"
   },
   "chiri": {
    "name": "地理",
@@ -20,8 +20,8 @@
    "series": [
     "G"
    ],
-   "enabled": false,
-   "handle": ""
+   "enabled": true,
+   "handle": "30byo_chiri"
   },
   "chigaku": {
    "name": "地学",
@@ -32,8 +32,8 @@
     "W",
     "S"
    ],
-   "enabled": false,
-   "handle": ""
+   "enabled": true,
+   "handle": "30byo_chigaku"
   },
   "koumin": {
    "name": "公民・暮らし",
@@ -46,8 +46,8 @@
     "L",
     "R"
    ],
-   "enabled": false,
-   "handle": ""
+   "enabled": true,
+   "handle": "30byo_koumin"
   }
  }
 }

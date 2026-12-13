@@ -1,0 +1,58 @@
+name: 教科別アカウント リール自動投稿
+
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "このアカウントだけ投稿する（kokugo / chiri / chigaku / koumin）。空なら enabled のアカウント全部"
+        type: string
+        default: ""
+      force:
+        description: "今日すでに投稿済みでも、もう1本投稿する（手動で追加したいときだけ）"
+        type: boolean
+        default: false
+  # 毎日 20:13（日本時間）。GitHub の時刻指定は遅れることがあるが、
+  # subject_post.py が「同じアカウントは1日1本」「17:00〜23:59 だけ」で判断するので、二重投稿しない
+  schedule:
+    - cron: "13 11 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: instagram-reels   # 30秒ラボの投稿と同時に動かない（記録の push がぶつからないように）
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: reels-videos
+      - name: 教科別アカウントに1本ずつ投稿する
+        env:
+          ONLY: ${{ github.event.inputs.only }}
+          FORCE: ${{ github.event.inputs.force == 'true' && 'true' || 'false' }}
+          KITCHEN_TOKEN_PASTA: ${{ secrets.KITCHEN_TOKEN_PASTA }}
+          KITCHEN_TOKEN_SIDE: ${{ secrets.KITCHEN_TOKEN_SIDE }}
+          KITCHEN_TOKEN_MAIN: ${{ secrets.KITCHEN_TOKEN_MAIN }}
+          KITCHEN_TOKEN_SOUP: ${{ secrets.KITCHEN_TOKEN_SOUP }}
+          KITCHEN_TOKEN_DON: ${{ secrets.KITCHEN_TOKEN_DON }}
+          KITCHEN_TOKEN_DESSERT: ${{ secrets.KITCHEN_TOKEN_DESSERT }}
+          KITCHEN_TOKEN_SETSUYAKU: ${{ secrets.KITCHEN_TOKEN_SETSUYAKU }}
+          KITCHEN_TOKEN_ZAKKI: ${{ secrets.KITCHEN_TOKEN_ZAKKI }}
+        run: python3 subject_post.py
+      - name: 投稿記録を保存する
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add subjects/posted.txt 2>/dev/null || exit 0
+          git commit -m "教科別アカウント：投稿記録を更新" || exit 0
+          for i in 1 2 3 4 5; do
+            git pull --rebase origin reels-videos && git push origin HEAD:reels-videos && exit 0
+            sleep $((i * 10))
+          done
+          exit 1

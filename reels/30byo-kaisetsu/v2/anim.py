@@ -179,7 +179,7 @@ def frame(v, e, now, T):
     if CTA and e.get("ans_t") is not None and now >= e["ans_t"]:
         p = ease((now - e["ans_t"] - 0.3) / 0.35)
         if p > 0:
-            ct = "毎日12時・19時に出題！フォローしてね"; ft = fit(d, ct, BOLD, 46, 800)
+            ct = os.environ.get("FOLLOW_TEXT", "毎日12時・19時に出題！フォローしてね"); ft = fit(d, ct, BOLD, 46, 800)
             y0 = 1222 if s["type"] in ("quiz", "reveal") else 1250
             off = (1 - p) * 120
             d.rounded_rectangle((110, y0 + off, W - 110, y0 + 84 + off), 42, fill=tuple(int(c * p + b * (1 - p)) for c, b in zip(ACC, BG)))

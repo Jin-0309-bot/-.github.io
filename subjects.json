@@ -1,0 +1,53 @@
+{
+ "_説明": "教科別アカウント（もと1分キッチン）。enabled を true にすると投稿を始める。handle は新しいユーザーネーム（@なし）。token は KITCHEN_TOKEN_<token> を使う。",
+ "main_handle": "30byo_lab",
+ "accounts": {
+  "kokugo": {
+   "name": "国語",
+   "token": "PASTA",
+   "ig_user_id": "17841466650019956",
+   "series": [
+    "N",
+    "K"
+   ],
+   "enabled": false,
+   "handle": ""
+  },
+  "chiri": {
+   "name": "地理",
+   "token": "SIDE",
+   "ig_user_id": "17841432209942072",
+   "series": [
+    "G"
+   ],
+   "enabled": false,
+   "handle": ""
+  },
+  "chigaku": {
+   "name": "地学",
+   "token": "MAIN",
+   "ig_user_id": "17841464903750867",
+   "series": [
+    "U",
+    "W",
+    "S"
+   ],
+   "enabled": false,
+   "handle": ""
+  },
+  "koumin": {
+   "name": "公民・暮らし",
+   "token": "SOUP",
+   "ig_user_id": "17841471862741023",
+   "series": [
+    "C",
+    "M",
+    "T",
+    "L",
+    "R"
+   ],
+   "enabled": false,
+   "handle": ""
+  }
+ }
+}

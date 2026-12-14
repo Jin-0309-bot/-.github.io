@@ -16,6 +16,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: instagram-reels
@@ -54,3 +55,14 @@ jobs:
             sleep $((i * 10))
           done
           exit 1
+      # 教科別アカウントは GitHub の時刻指定が大きく遅れるので、19時の合図に続けて動かす
+      # （subject_post.py が「1日1本・17〜24時だけ」で判断するので、重ねて呼んでも二重投稿しない）
+      - name: 夜の回なら教科別アカウントの投稿も始める
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          h=$(TZ=Asia/Tokyo date +%H)
+          if [ "$h" -ge 17 ]; then
+            gh api -X POST repos/${{ github.repository }}/actions/workflows/subject-reels.yml/dispatches -f ref=main
+          fi

@@ -1,0 +1,11 @@
+{
+  "name": "seitokai-oshirase",
+  "private": true,
+  "description": "生徒会からのお知らせ（意見箱への回答）をA4縦のPDFと画像で作る",
+  "scripts": {
+    "make": "node make-notice.js"
+  },
+  "dependencies": {
+    "playwright": "^1.40.0"
+  }
+}

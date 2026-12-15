@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>生徒会からのお知らせ（意見箱への回答No.3）</title>
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #1f2a4d;
+    font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", "YuGothic", "Meiryo", "Noto Sans JP", "Noto Sans CJK JP", "IPAPGothic", sans-serif;
+    color: #111;
+  }
+  .page {
+    width: 210mm;
+    height: 297mm;
+    overflow: hidden;
+    margin: 12px auto;
+    padding: 28mm 20mm 24mm;
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    box-shadow: 0 4px 20px rgba(0,0,0,.35);
+  }
+  h1 {
+    margin: 0;
+    text-align: center;
+    font-size: 30pt;
+    font-weight: 500;
+    letter-spacing: .08em;
+  }
+  .no {
+    text-align: right;
+    font-size: 13pt;
+    margin-top: 6mm;
+  }
+  hr {
+    border: none;
+    border-top: 2px dashed #222;
+    margin: 13mm 0;
+  }
+  .answer { flex: 1; }
+  h2 {
+    font-size: 19pt;
+    font-weight: 500;
+    margin: 0 0 8mm;
+  }
+  p {
+    font-size: 20pt;
+    line-height: 1.8;
+    margin: 0;
+  }
+  p + p { margin-top: 8mm; }
+  .thanks { text-indent: 1em; }
+  .footer {
+    text-align: right;
+    font-size: 13pt;
+  }
+  .footer span { margin-left: 1.5em; }
+  @media print {
+    body { background: #fff; }
+    .page { margin: 0 !important; box-shadow: none; zoom: 1 !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="page">
+    <h1>生徒会からのお知らせ</h1>
+    <div class="no">意見箱への回答No.3</div>
+
+    <hr>
+
+    <h2>〈今回寄せられた意見〉</h2>
+    <p>休み時間にゲンキーに行きたい。</p>
+
+    <hr>
+
+    <div class="answer">
+    <h2>〈生徒会からの回答〉</h2>
+    <p class="thanks">ご意見ありがとうございます。<br>
+    休み時間に学校の外へ出ることは、現在の校則で禁止されています。</p>
+
+    <p>先生の目が届かない場所では、交通事故などから生徒の安全を守ることができないためです。<br>
+    皆さんの安全を守るためのきまりですので、ご理解とご協力をお願いします。</p>
+    </div>
+
+    <hr>
+
+    <div class="footer">12月15日<span>生徒会</span></div>
+  </div>
+<script>
+  // 画面が狭いときもA4縦の形のまま縮小して表示する
+  function fit() {
+    const page = document.querySelector('.page');
+    page.style.zoom = '';
+    const avail = document.documentElement.clientWidth - 24;
+    const w = page.offsetWidth;
+    if (w > avail) page.style.zoom = avail / w;
+  }
+  addEventListener('resize', fit);
+  addEventListener('beforeprint', () => { document.querySelector('.page').style.zoom = ''; });
+  addEventListener('afterprint', fit);
+  fit();
+</script>
+</body>
+</html>

@@ -15,9 +15,12 @@
   }
   .page {
     width: 210mm;
-    min-height: 297mm;
-    margin: 24px auto;
-    padding: 22mm 18mm;
+    height: 297mm;
+    overflow: hidden;
+    margin: 12px auto;
+    padding: 28mm 20mm 24mm;
+    display: flex;
+    flex-direction: column;
     background: #fff;
     box-shadow: 0 4px 20px rgba(0,0,0,.35);
   }
@@ -36,16 +39,17 @@
   hr {
     border: none;
     border-top: 2px dashed #222;
-    margin: 10mm 0;
+    margin: 13mm 0;
   }
+  .answer { flex: 1; }
   h2 {
     font-size: 19pt;
     font-weight: 500;
     margin: 0 0 8mm;
   }
   p {
-    font-size: 19pt;
-    line-height: 1.7;
+    font-size: 20pt;
+    line-height: 1.8;
     margin: 0;
   }
   p + p { margin-top: 8mm; }
@@ -57,13 +61,7 @@
   .footer span { margin-left: 1.5em; }
   @media print {
     body { background: #fff; }
-    .page { margin: 0; box-shadow: none; }
-  }
-  @media (max-width: 820px) {
-    .page { width: auto; min-height: 0; margin: 12px; padding: 28px 20px; }
-    h1 { font-size: 24px; }
-    h2, p { font-size: 17px; }
-    .no, .footer { font-size: 13px; }
+    .page { margin: 0 !important; box-shadow: none; zoom: 1 !important; }
   }
 </style>
 </head>
@@ -79,16 +77,32 @@
 
     <hr>
 
+    <div class="answer">
     <h2>〈生徒会からの回答〉</h2>
     <p class="thanks">ご意見ありがとうございます。<br>
     休み時間に学校の外へ出ることは、現在の校則で禁止されています。</p>
 
     <p>先生の目が届かない場所では、交通事故などから生徒の安全を守ることができないためです。<br>
     皆さんの安全を守るためのきまりですので、ご理解とご協力をお願いします。</p>
+    </div>
 
     <hr>
 
     <div class="footer">12月15日<span>生徒会</span></div>
   </div>
+<script>
+  // 画面が狭いときもA4縦の形のまま縮小して表示する
+  function fit() {
+    const page = document.querySelector('.page');
+    page.style.zoom = '';
+    const avail = document.documentElement.clientWidth - 24;
+    const w = page.offsetWidth;
+    if (w > avail) page.style.zoom = avail / w;
+  }
+  addEventListener('resize', fit);
+  addEventListener('beforeprint', () => { document.querySelector('.page').style.zoom = ''; });
+  addEventListener('afterprint', fit);
+  fit();
+</script>
 </body>
 </html>

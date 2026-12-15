@@ -71,7 +71,7 @@ const html = `<!DOCTYPE html>
   .no { text-align: right; font-size: 13pt; margin-top: 6mm; }
   hr { border: none; border-top: 2px dashed #222; margin: 1.85em 0; }
   h2 { font-size: 0.95em; font-weight: 500; margin: 0 0 1.2em; }
-  p { font-size: 1em; line-height: 1.8; margin: 0; }
+  p { font-size: 1em; line-height: 1.8; margin: 0; text-wrap: pretty; }
   p + p { margin-top: 1.13em; }
   .answer { flex: 1; }
   .answer p:first-of-type { text-indent: 1em; }

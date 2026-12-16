@@ -1,0 +1,72 @@
+name: note 記事の自動投稿
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "draft = 公開の手前で止めて下書きに残す（お試し用）／ publish = 公開する"
+        type: choice
+        options: [draft, publish]
+        default: draft
+      only:
+        description: "番号を指定して投稿する（例: 05）。空なら次の番号"
+        type: string
+        default: ""
+      force:
+        description: "1日2本・4時間あけるルールを無視して今すぐ投稿する"
+        type: boolean
+        default: false
+  # 朝 7:13 と 夜 20:13（日本時間）。リポジトリの変数 NOTE_MODE を publish にしたときだけ動く
+  schedule:
+    - cron: "13 22 * * *"
+    - cron: "13 11 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: note-post
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: github.event_name == 'workflow_dispatch' || vars.NOTE_MODE == 'publish'
+    defaults:
+      run:
+        working-directory: note-auto
+    steps:
+      - uses: actions/checkout@v4
+      - name: Playwright を入れる
+        run: |
+          pip install playwright==1.49.1
+          python3 -m playwright install --with-deps chromium
+      - name: 1本投稿する
+        env:
+          NOTE_EMAIL: ${{ secrets.NOTE_EMAIL }}
+          NOTE_PASSWORD: ${{ secrets.NOTE_PASSWORD }}
+          NOTE_MODE: ${{ github.event_name == 'schedule' && 'publish' || github.event.inputs.mode }}
+          ONLY: ${{ github.event.inputs.only }}
+          FORCE: ${{ github.event.inputs.force == 'true' && 'true' || 'false' }}
+        run: python3 post_note.py
+      - name: 途中の画面を保存する（確認用・3日で消える）
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: note-shots
+          path: note-auto/shots/
+          retention-days: 3
+          if-no-files-found: ignore
+      - name: 投稿記録を保存する
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add posted.txt 2>/dev/null || exit 0
+          git commit -m "note の投稿記録を更新" || exit 0
+          for i in 1 2 3 4 5; do
+            git pull --rebase origin ${{ github.ref_name }} && git push origin HEAD:${{ github.ref_name }} && exit 0
+            sleep $((i * 10))
+          done
+          exit 1

@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>英検2級 34日チェック表</title>
+<meta name="claude:search" content="英検2級の一次試験（ReadingとWriting）に向けた、12月14日から1月16日までの学習カレンダー。月ごとのカレンダーで日付をタップすると、その日の流れが学校の時間割・部活・塾・バイト・ごはん・お風呂・勉強の中身まで分刻みのタイムラインで表示され、やることにチェックを付けられる。本番までの残り日数と全体の進み具合も出る。カレンダーアプリや手帳、学習スケジュール表のような画面。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#111318);--ink:light-dark(#15171c,#eef0f4);--mute:light-dark(#5d6370,#a3a9b6);
+--line:light-dark(#e2e5ec,#2a2e38);--card:light-dark(#f4f6fb,#1a1d24);
+--main:light-dark(#2346d6,#7d96ff);--band:light-dark(#2346d6,#1b2a6b);--on:#ffffff;
+--acc:light-dark(#e8441f,#ff7a57);--done:light-dark(#dfe6ff,#25305c);--soft:light-dark(#e9eefc,#1f2740)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit}
+.top{background:var(--band);color:var(--on);padding:24px 16px 20px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px}
+.top .wrap{padding:0}
+h1{font-size:clamp(28px,6vw,44px);line-height:1.05;margin:0 0 4px;font-weight:900}
+.sub{margin:0;opacity:.9;font-size:15px}
+.stats{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:14px;align-items:baseline}
+.stat b{font-size:clamp(28px,7vw,40px);line-height:1;font-weight:900;margin-right:6px}
+.stat span{font-size:14px;opacity:.9}
+.bar{height:8px;background:rgba(255,255,255,.25);border-radius:6px;overflow:hidden;margin-top:12px}
+.bar i{display:block;height:100%;background:#fff;width:0;transition:width .3s}
+.app{display:grid;gap:20px;padding-block:18px 40px}
+@media(min-width:900px){.app{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:start}.cal{position:sticky;top:12px}}
+.mtabs{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.btn{min-height:44px;padding:0 16px;border-radius:22px;border:1.5px solid var(--main);background:none;color:var(--main);font-weight:700;cursor:pointer}
+.btn[aria-pressed=true]{background:var(--main);color:var(--bg)}
+.btn:focus-visible,.cell:focus-visible,.task:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.wd{text-align:center;font-size:13px;color:var(--mute);font-weight:700;padding:2px 0}
+.wd:first-child{color:var(--acc)}.wd:last-child{color:var(--main)}
+.cell{min-height:64px;border-radius:10px;border:1.5px solid transparent;background:var(--card);padding:4px 2px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;position:relative}
+.cell.off{background:none;cursor:default;opacity:.35}
+.cell .n{font-weight:900;font-size:17px;line-height:1.2}
+.cell.sun .n{color:var(--acc)}.cell.sat .n{color:var(--main)}
+.cell .s{font-size:13px;line-height:1.2;font-weight:700;white-space:nowrap}
+.cell .pg{position:absolute;left:6px;right:6px;bottom:4px;height:3px;border-radius:2px;background:var(--line);overflow:hidden}
+.cell .pg i{display:block;height:100%;background:var(--main)}
+.cell.all{background:var(--done)}
+.cell.today{border-color:var(--acc)}
+.cell[aria-current=true]{background:var(--main);color:var(--bg)}
+.cell[aria-current=true] .n{color:var(--bg)}
+.cell[aria-current=true] .pg{background:rgba(255,255,255,.35)}.cell[aria-current=true] .pg i{background:#fff}
+.k-w .s{color:var(--acc)}.k-m .s{color:var(--acc)}.k-f .s{color:var(--main)}.k-x .s{color:var(--mute)}
+.cell[aria-current=true] .s{color:var(--bg)}
+.hint{font-size:13px;color:var(--mute);margin:10px 2px 0}
+.det{background:var(--card);border-radius:16px;padding:16px}
+.det h2{font-size:clamp(26px,5vw,34px);line-height:1.1;margin:0;font-weight:900}
+.det .kind{margin:4px 0 0;color:var(--mute)}
+.sum{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.pill{background:var(--bg);border-radius:12px;padding:8px 12px}
+.pill b{display:block;font-size:22px;line-height:1.1;font-weight:900;color:var(--main)}
+.pill span{font-size:13px;color:var(--mute)}
+.navd{display:flex;gap:8px;margin-top:12px}
+.det h3{font-size:18px;margin:18px 0 6px;font-weight:900}
+.tasks{list-style:none;margin:0;padding:0}
+.task{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:6px 4px;border:0;background:none;text-align:left;cursor:pointer;border-radius:8px}
+.box{width:24px;height:24px;flex:none;border:2px solid var(--main);border-radius:6px;display:grid;place-items:center}
+.task[aria-pressed=true] .box{background:var(--main)}
+.task[aria-pressed=true] .box::after{content:"";width:6px;height:12px;border:solid var(--bg);border-width:0 3px 3px 0;transform:translateY(-2px) rotate(45deg)}
+.task[aria-pressed=true] .tx{color:var(--mute);text-decoration:line-through}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:grid;grid-template-columns:6.6em 6px minmax(0,1fr);gap:10px;padding:7px 0;border-bottom:1px solid var(--line);align-items:start}
+.tl .tm{font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums;padding-top:1px}
+.tl .cb{align-self:stretch;border-radius:3px}
+.tl .lb{font-size:15px}
+.tl .ty{display:block;font-size:13px;color:var(--mute)}
+.tl li.st .lb{font-weight:700}
+.tl li.st{background:var(--soft);border-radius:8px}
+.tl li.nowb{outline:2px solid var(--acc);border-radius:8px}
+.nowt{color:var(--acc);font-weight:900;font-size:13px;margin-left:6px}
+.c-sc{background:#7b879b}.c-s{background:var(--main)}.c-g{background:#7fa0ff}.c-m{background:#e0912f}.c-b{background:#2a9db0}
+.c-mv{background:#b3b8c2}.c-cl{background:#8a5cd6}.c-j{background:#b04fb0}.c-w{background:var(--acc)}.c-ev{background:#c9a227}
+.c-r{background:#d7dbe2}.c-up{background:#b3b8c2}.c-sl{background:#3b4252}
+.note{font-size:14px;color:var(--mute);margin:10px 0 0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<section class="top"><div class="wrap">
+<h1>英検2級 34日チェック表</h1>
+<p class="sub">12/14〜1/16　日付をタップすると、その日の流れが分刻みで出ます</p>
+<div class="stats">
+<div class="stat"><b id="left">—</b><span>本番（1/16 土 午後）まで</span></div>
+<div class="stat"><b id="pct">0%</b><span id="cntAll">0 / 0 項目</span></div>
+</div>
+<div class="bar"><i id="barAll"></i></div>
+</div></section>
+<main class="wrap app">
+<section class="cal">
+<div class="mtabs">
+<button class="btn" type="button" id="m12" aria-pressed="true">2026年12月</button>
+<button class="btn" type="button" id="m1" aria-pressed="false">2027年1月</button>
+<button class="btn" type="button" id="goToday">今日</button>
+</div>
+<div class="grid" id="grid"></div>
+<p class="hint" id="sync">この端末に保存</p>
+</section>
+<section class="det" id="det" aria-live="polite"></section>
+</main>
+<script>
+{
+const MIN=["Writing1本（意見論述と要約を交互に）","長文1題","単語の復習"];
+const sleep="24:00|sl|就寝";
+const EV=["20:00-20:30|b|お風呂","20:30-21:20|s|","21:20-21:30|r|休憩","21:30-22:20|s|","22:20-22:30|r|休憩","22:30-23:20|s|","23:20-23:30|r|休憩","23:30-24:00|s|単語の復習（寝る前は軽く）",sleep];
+const DIN=["19:00-19:30|m|夜ごはん","19:30-20:00|s|"];
+const AM=(p=["1限","2限","3限","4限"])=>["8:10|mv|学校に到着","8:10-8:25|g|単語（朝の15分）","8:25-8:30|sc|SHR","8:30-8:40|g|単語","8:40-8:50|sc|朝の準備",
+"8:50-9:40|sc|"+p[0],"9:40-9:50|g|休み時間（単語5分）","9:50-10:40|sc|"+p[1],"10:40-10:50|g|休み時間（単語5分）","10:50-11:40|sc|"+p[2],"11:40-11:50|g|休み時間（単語5分）","11:50-12:40|sc|"+p[3]];
+const PM=(p=["5限","6限"])=>["12:40-13:00|m|昼ごはん","13:00-13:20|s|単語・熟語（テスト形式）","13:20-13:25|sc|5限の準備","13:25-14:15|sc|"+p[0],"14:15-14:25|g|休み時間（単語5分）","14:25-15:15|sc|"+p[1],"15:15-15:40|sc|清掃・終礼（SHR）"];
+const MON=["15:40-16:30|s|","16:30-16:40|r|休憩","16:40-17:35|s|","17:35-19:00|mv|移動・塾の準備","19:00-21:30|j|塾","21:30-22:00|mv|帰宅","22:00-22:30|m|夜ごはん","22:30-23:00|s|","23:00-23:30|b|お風呂","23:30-24:00|s|単語の復習（寝る前は軽く）",sleep];
+const TUE=["15:40-16:40|cl|生徒会","16:40-17:30|s|","17:30-17:40|r|休憩","17:40-18:20|s|","18:20-19:00|mv|帰宅",...DIN,...EV];
+const CLUB=["15:40-17:30|cl|部活","17:30-17:45|mv|着替え","17:45-18:20|s|","18:20-19:00|mv|帰宅",...DIN,...EV];
+const HALF=(p)=>[...AM(p),"12:40-13:00|sc|帰りの会","13:00-13:40|m|お弁当を買う・昼ごはん"];
+const HOME_PM=["16:00-16:40|mv|帰宅","16:40-16:50|r|ひと息","16:50-17:40|s|","17:40-17:50|r|休憩","17:50-18:40|s|","18:40-19:00|s|単語",...DIN,...EV];
+const HCLUB=["13:40-13:50|g|単語","13:50-14:00|mv|部活へ移動","14:00-15:30|cl|部活","15:30-15:40|mv|着替え","15:40-16:00|s|熟語",...HOME_PM];
+const HFREE=["13:40-14:30|s|","14:30-14:40|r|休憩","14:40-15:30|s|","15:30-15:40|r|休憩","15:40-16:00|s|熟語"];
+const FAM=["7:00-7:15|up|起床・身じたく","7:15-7:55|s|単語（前日の復習）","8:00-8:30|m|朝ごはん","8:30-9:20|s|","9:20-9:30|r|休憩","9:30-10:20|s|","10:20-10:30|r|休憩","10:30-11:20|s|","11:20-11:30|r|休憩","11:30-12:00|s|熟語","12:00-12:30|m|昼ごはん"];
+const FPM=["12:30-13:20|s|","13:20-13:30|r|休憩","13:30-14:20|s|","14:20-14:30|r|休憩","14:30-15:20|s|"];
+const MOCK=n=>["12:30-13:55|s|過去問"+n+"（85分を計る・本番と同じ）","13:55-14:10|r|休憩","14:10-15:20|s|答え合わせと、間違えた理由をノートに書く"];
+const FREST=["15:20-15:40|r|休憩（一番長い20分）","15:40-16:30|s|","16:30-16:40|r|休憩","16:40-17:30|s|調整枠（疲れていたら休んでOK）","17:30-17:40|r|休憩","17:40-18:30|s|","18:30-18:40|r|休憩","18:40-19:00|s|単語",...DIN,...EV];
+const FREE=[...FAM,...FPM,...FREST];
+const FMOCK=n=>[...FAM,...MOCK(n),...FREST];
+const NIGHT_LATE=(home,din)=>[home,din];
+const WM=["7:00-7:15|up|起床・身じたく","7:15-7:55|s|単語（前日の復習）","8:00-8:30|m|朝ごはん"];
+const W=(a,b,c)=>a+"|w|バイト（"+(c||"岐阜北鶉店")+"）";
+const D=[
+["12-14",0,"学校＋塾","学校",["単語100語（でる度A）","意見論述の型を学ぶ","夜：単語の復習"],[...AM(),...PM(),...MON]],
+["12-15",0,"学校＋生徒会","学校",["単語100語","長文1題","意見論述の型の練習"],[...AM(),...PM(),...TUE]],
+["12-16",0,"午前授業＋部活","午前",["単語100語","意見論述1本","長文1題"],[...HALF(),...HCLUB]],
+["12-17",0,"午前授業＋部活","午前",["単語100語","要約の型を学ぶ","長文1題"],[...HALF(),...HCLUB]],
+["12-18",0,"午前授業＋部活","午前",["単語100語","要約1本","長文1題"],[...HALF(),...HCLUB]],
+["12-19",0,"夕方に塾","過去問",["過去問①（85分を計って解く）","答え合わせと間違えた理由の分析","単語の復習"],[...FAM,...MOCK("①"),"15:20-15:30|r|休憩","15:30-16:20|s|","16:20-16:30|r|出かける準備","16:30-17:00|mv|塾へ移動","17:00-19:30|j|塾","19:30-20:00|mv|帰宅","20:00-20:30|m|夜ごはん","20:30-21:00|b|お風呂","21:00-21:50|s|","21:50-22:00|r|休憩","22:00-22:50|s|","22:50-23:00|r|休憩","23:00-23:50|s|単語の復習（寝る前は軽く）",sleep]],
+["12-20",0,"丸1日","全日",["①で見つかった弱点の補強","意見論述1本","要約1本","長文2題","単語100語"],FREE],
+["12-21",0,"午前授業＋塾","午前",["単語100語","Writing1本","長文1題"],[...HALF(),...HFREE,"16:00-16:40|mv|帰宅","16:50-17:35|s|","17:35-19:00|mv|移動・塾の準備","19:00-21:30|j|塾","21:30-22:00|mv|帰宅","22:00-22:30|m|夜ごはん","22:30-23:00|s|","23:00-23:30|b|お風呂","23:30-24:00|s|単語の復習（寝る前は軽く）",sleep]],
+["12-22",0,"午前授業","午前",["単語100語","意見論述1本","要約1本","長文2題"],[...HALF(),...HFREE,...HOME_PM]],
+["12-23",0,"終業式＋夜の予定","午前",["単語の復習","書いたWritingの読み直し"],[...HALF(["大掃除","クリスマス礼拝","終業行事・伝達表彰式","LHR"]),"13:40-13:50|g|単語","13:50-14:00|mv|部活へ移動","14:00-15:30|cl|部活","15:30-15:40|mv|着替え","15:40-16:00|s|","16:00-16:40|mv|帰宅","16:50-17:30|s|書いたWritingの読み直し","17:30-18:00|mv|移動","18:00-22:00|ev|予定","22:00-22:30|mv|帰宅","22:30-23:00|m|夜ごはん（必要なら）","23:00-23:30|b|お風呂","23:30-24:00|s|単語の復習（寝る前は軽く）",sleep]],
+["12-24",1,"丸1日","過去問",["過去問②（85分を計って解く）","答え合わせと間違えた理由の分析","Writingの書き直し","単語の復習"],FMOCK("②")],
+["12-25",1,"バイト","バイト",MIN,[...WM,"8:30-9:20|s|","9:20-9:30|r|休憩","9:30-10:30|s|","10:30-11:00|mv|移動",W("11:00-14:00"),"14:00-14:30|mv|移動","14:30-15:00|m|昼ごはん","15:00-15:30|s|","15:30-16:00|mv|移動",W("16:00-21:00"),"21:00-21:30|mv|帰宅","21:30-22:00|m|夜ごはん","22:00-22:30|b|お風呂","22:30-23:20|s|","23:20-23:30|r|休憩","23:30-24:00|s|単語の復習（寝る前は軽く）",sleep]],
+["12-26",1,"予定＋バイト","バイト",MIN,[...WM,"8:30-9:30|s|","9:30-10:00|mv|移動","10:00-15:00|w|予定（10:00〜12:00）→バイト（11:30〜15:00）","15:00-15:30|mv|移動","15:30-16:00|m|遅めの昼ごはん","16:00-16:30|s|","16:30-17:00|mv|移動",W("17:00-21:00"),"21:00-21:30|mv|帰宅","21:30-22:00|m|夜ごはん","22:00-22:30|b|お風呂","22:30-23:20|s|","23:20-23:30|r|休憩","23:30-24:00|s|単語の復習（寝る前は軽く）",sleep]],
+["12-27",1,"バイト","バイト",MIN,[...WM,"8:30-9:30|s|","9:30-10:00|mv|移動",W("10:00-14:00"),"14:00-14:30|mv|移動","14:30-15:00|m|昼ごはん","15:00-15:30|s|","15:30-16:00|mv|移動",W("16:00-20:00"),"20:00-20:30|mv|帰宅","20:30-21:00|m|夜ごはん","21:00-21:30|b|お風呂","21:30-22:20|s|","22:20-22:30|r|休憩","22:30-23:20|s|","23:20-23:30|r|休憩","23:30-24:00|s|単語の復習（寝る前は軽く）",sleep]],
+["12-28",1,"バイト（16時〜）","バイト",["長文3題","Writing1本","単語の復習"],[...FAM,...FPM,"15:20-15:30|r|出かける準備","15:30-16:00|mv|移動",W("16:00-21:00","","穂積店"),"21:00-21:30|mv|帰宅","21:30-22:00|m|夜ごはん","22:00-22:30|b|お風呂","22:30-23:20|s|","23:20-23:30|r|休憩","23:30-24:00|s|単語の復習（寝る前は軽く）",sleep]],
+["12-29",1,"丸1日","過去問",["過去問③（85分を計って解く）","答え合わせと間違えた理由の分析","学校の課題","単語の復習"],FMOCK("③")],
+["12-30",1,"バイト（17時〜）","バイト",["長文3題","Writing1本","単語の復習"],[...FAM,...FPM,"15:20-15:30|r|休憩","15:30-16:20|s|","16:20-16:30|r|出かける準備","16:30-17:00|mv|移動",W("17:00-21:30"),"21:30-22:00|mv|帰宅","22:00-22:30|m|夜ごはん","22:30-23:00|b|お風呂","23:00-23:50|s|単語の復習（寝る前は軽く）",sleep]],
+["12-31",1,"終日予定","休み",[],["終日|ev|予定（勉強なし・しっかり休む）"]],
+["01-01",2,"元日（ほぼ休み）","休み",["単語の総復習"],["終日|ev|お正月","すき間|s|単語の総復習（最大2時間・できる範囲で）"]],
+["01-02",2,"バイト","バイト",MIN,[...WM,"8:30-9:30|s|","9:30-10:00|mv|移動",W("10:00-14:00"),"14:00-14:30|mv|移動","14:30-15:00|m|昼ごはん","15:00-15:30|s|","15:30-16:00|mv|移動",W("16:00-20:00"),"20:00-20:30|mv|帰宅","20:30-21:00|m|夜ごはん","21:00-21:30|b|お風呂","21:30-22:20|s|","22:20-22:30|r|休憩","22:30-23:20|s|","23:20-23:30|r|休憩","23:30-24:00|s|単語の復習（寝る前は軽く）",sleep]],
+["01-03",2,"バイト","バイト",MIN,[...WM,"8:30-9:20|s|","9:20-9:30|r|休憩","9:30-10:20|s|","10:20-10:30|r|休憩","10:30-10:55|s|","11:00-11:30|mv|移動",W("11:30-15:30"),"15:30-16:30|mv|移動・休憩（合間1時間）",W("16:30-20:30"),"20:30-21:00|mv|帰宅","21:00-21:30|m|夜ごはん","21:30-22:00|b|お風呂","22:00-22:50|s|","22:50-23:00|r|休憩","23:00-24:00|s|単語の復習（寝る前は軽く）",sleep]],
+["01-04",2,"バイト","バイト",MIN,[...WM,"8:30-9:20|s|","9:20-9:30|r|休憩","9:30-10:30|s|","10:30-11:00|mv|移動",W("11:00-14:30"),"14:30-15:00|mv|移動","15:00-15:30|m|昼ごはん","15:30-16:30|s|","16:30-17:00|mv|移動",W("17:00-21:30"),"21:30-22:00|mv|帰宅","22:00-22:30|m|夜ごはん","22:30-23:00|b|お風呂","23:00-24:00|s|単語の復習（寝る前は軽く）",sleep]],
+["01-05",2,"バイト（15:30まで）","バイト",["長文3題","意見論述1本","要約1本","単語の復習"],[...WM,"8:30-9:30|s|","9:30-10:00|mv|移動",W("10:00-15:30"),"15:30-16:00|mv|帰宅","16:00-16:30|m|遅めの昼ごはん","16:30-17:20|s|","17:20-17:30|r|休憩","17:30-18:20|s|","18:20-18:30|r|休憩","18:30-19:00|s|",...DIN,...EV]],
+["01-06",2,"バイト","バイト",MIN,[...WM,"8:30-9:20|s|","9:20-9:30|r|休憩","9:30-10:00|s|","10:00-10:30|mv|移動",W("10:30-14:30"),"14:30-15:00|mv|移動","15:00-15:30|m|昼ごはん","15:30-16:30|s|","16:30-17:00|mv|移動",W("17:00-21:00"),"21:00-21:30|mv|帰宅","21:30-22:00|m|夜ごはん","22:00-22:30|b|お風呂","22:30-23:20|s|","23:20-23:30|r|休憩","23:30-24:00|s|単語の復習（寝る前は軽く）",sleep]],
+["01-07",2,"丸1日","過去問",["過去問④（85分を計って解く）","答え合わせと間違えた理由の分析","学校の課題を仕上げる","単語の復習"],FMOCK("④")],
+["01-08",3,"始業式＋課題テスト","学校",["単語の復習","Writingの読み直し"],[...AM(["始業行事・掃除","課題テスト（英語）","課題テスト（国語）","課題テスト（数学）"]),...PM(["5限","全校礼拝"]),...CLUB],"時間割は学校の予定表から入れています。部活があるかは確認してください。"],
+["01-09",3,"丸1日","過去問",["過去問⑤（85分を計って解く）","答え合わせと間違えた理由の分析","単語の復習"],FMOCK("⑤")],
+["01-10",3,"丸1日","全日",["①〜⑤で間違えた問題をすべて解き直す","Writing1本","単語の復習"],FREE],
+["01-11",3,"丸1日（成人の日）","過去問",["過去問⑥（最後のリハーサル）","答え合わせと間違えた理由の分析","単語の復習"],FMOCK("⑥")],
+["01-12",3,"学校＋生徒会","学校",["単語の総復習","Writingの型の確認"],[...AM(),...PM(),...TUE]],
+["01-13",3,"学校＋部活","学校",["単語の総復習","Writingの型の確認"],[...AM(),...PM(),...CLUB]],
+["01-14",3,"ベネッセのテスト","学校",["単語（軽め）"],[...AM(["1限","2限","ベネッセ実力診断テスト","ベネッセ実力診断テスト"]),...PM(["ベネッセ実力診断テスト","ベネッセ実力診断テスト"]),"15:40-17:30|cl|部活","17:30-17:45|mv|着替え","17:45-18:20|s|単語（軽め）","18:20-19:00|mv|帰宅",...DIN,"20:00-20:30|b|お風呂","20:30-21:20|s|単語（軽め）","21:20-21:30|r|休憩","21:30-22:20|s|Writingの型を読み返す","22:20-22:30|r|休憩","22:30-23:20|s|今日の間違いの復習","23:30-24:00|s|単語の復習（寝る前は軽く）",sleep]],
+["01-15",3,"学校（前日）","学校",["単語と型の見直し","早く寝る"],[...AM(),...PM(),"15:40-17:30|cl|部活","17:30-17:45|mv|着替え","17:45-18:20|s|単語と型の見直し","18:20-19:00|mv|帰宅",...DIN,"20:00-20:30|b|お風呂","20:30-21:20|s|単語と型の見直し","21:20-21:30|r|休憩","21:30-22:00|s|持ち物の準備（受験票・筆記用具・時計）","22:30|sl|就寝（いつもより早く）"]],
+["01-16",3,"英検本番（午後）","本番",["午前：単語を軽く見るだけ","英検本番"],["7:00-7:15|up|起床・身じたく","7:15-7:55|s|単語を軽く（新しいことはしない）","8:00-8:30|m|朝ごはん","8:30-9:20|s|Writingの型を確認","9:20-12:00|r|ゆっくり準備・持ち物の確認","12:00-12:30|m|昼ごはん","午後|ev|英検本番（集合時刻は受験票で確認）"]]
+].map(([md,p,kind,short,t,tl,note])=>{const[m,d]=md.split("-").map(Number);const y=m===12?2026:2027;const dt=new Date(y,m-1,d);
+return{k:y+"-"+md,y,m,d,p,kind,short,t,tl,note,wd:dt.getDay(),w:"日月火水木金土"[dt.getDay()]}});
+
+const TY={sc:"学校",s:"勉強",g:"すき間の勉強",m:"ごはん",b:"お風呂",mv:"移動",cl:"部活・生徒会",j:"塾",w:"バイト",ev:"予定",r:"休憩",up:"起床",sl:"就寝"};
+const toM=s=>{const[h,m]=s.split(":").map(Number);return h*60+m};
+const CYC=["長文1題","Writing1本","熟語・語彙問題（大問1）","今日の間違いの解き直し"];
+function blocks(x){
+ const pool=x.t.filter(s=>!/^過去問|^答え合わせ|単語|早く寝る|英検本番/.test(s));let ci=0;
+ return x.tl.map(str=>{const[tm,ty,lb]=str.split("|");let s=null,e=null;
+  if(/^\d/.test(tm)){const p=tm.split("-");s=toM(p[0]);e=p[1]?toM(p[1]):s}
+  let label=lb;if(ty==="s"&&!label)label=pool.shift()||CYC[ci++%CYC.length];
+  const mins=(ty==="s"||ty==="g")&&s!==null?(/単語5分/.test(label)?5:e-s):0;
+  return{tm,s,e,ty,label,mins}});
+}
+const fmt=m=>Math.floor(m/60)+":"+String(m%60).padStart(2,"0");
+const hm=m=>{const h=Math.floor(m/60),r=m%60;return h?(h+"時間"+(r?r+"分":"")):r+"分"};
+
+const LS="eiken2-checks-v1";let st={};
+try{st=JSON.parse(localStorage.getItem(LS)||"{}")}catch(e){}
+const has=(k,i)=>(st[k]||[]).includes(i);
+const now=new Date();const tk=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
+const byK=Object.fromEntries(D.map(x=>[x.k,x]));
+let sel=byK[tk]?tk:(tk<D[0].k?D[0].k:D[D.length-1].k);
+const h0=location.hash.slice(1);if(h0.startsWith("d")&&byK[h0.slice(1)])sel=h0.slice(1);
+let mon=byK[sel].m;
+
+function cell(y,m,d){
+ const k=y+"-"+String(m).padStart(2,"0")+"-"+String(d).padStart(2,"0");const x=byK[k];const wd=new Date(y,m-1,d).getDay();
+ const wc=wd===0?" sun":wd===6?" sat":"";
+ if(!x)return `<div class="cell off${wc}"><span class="n">${d}</span></div>`;
+ const n=x.t.length,c=x.t.filter((_,i)=>has(k,i)).length;
+ const kc={バイト:"k-w",過去問:"k-m",全日:"k-f",休み:"k-x",本番:"k-m"}[x.short]||"";
+ return `<button type="button" class="cell${wc} ${kc}${k===tk?" today":""}${n&&c===n?" all":""}" data-k="${k}" aria-current="${k===sel}" aria-label="${m}月${d}日 ${x.kind}"><span class="n">${d}</span><span class="s">${x.short}</span>${n?`<span class="pg"><i style="width:${c/n*100}%"></i></span>`:""}</button>`;
+}
+function drawCal(){
+ const y=mon===12?2026:2027,first=new Date(y,mon-1,1).getDay(),days=new Date(y,mon,0).getDate();
+ let h="日月火水木金土".split("").map(w=>`<div class="wd">${w}</div>`).join("");
+ for(let i=0;i<first;i++)h+="<div></div>";
+ for(let d=1;d<=days;d++)h+=cell(y,mon,d);
+ document.getElementById("grid").innerHTML=h;
+ document.getElementById("m12").setAttribute("aria-pressed",mon===12);document.getElementById("m1").setAttribute("aria-pressed",mon===1);
+}
+function drawDet(){
+ const x=byK[sel],bl=blocks(x),tot=bl.reduce((a,b)=>a+b.mins,0);
+ const n=x.t.length,c=x.t.filter((_,i)=>has(x.k,i)).length;
+ const nm=now.getHours()*60+now.getMinutes();const i=D.indexOf(x);
+ const tl=bl.map(b=>{const isNow=x.k===tk&&b.s!==null&&b.e>b.s&&nm>=b.s&&nm<b.e;
+  const t=b.s===null?b.tm:(b.e>b.s?fmt(b.s)+"–"+fmt(b.e):fmt(b.s));
+  return `<li class="${b.ty==="s"||b.ty==="g"?"st":""}${isNow?" nowb":""}"><span class="tm">${t}</span><span class="cb c-${b.ty}"></span><span class="lb">${b.label}${isNow?'<span class="nowt">いま</span>':""}<span class="ty">${TY[b.ty]}${b.mins&&b.ty!=="g"?"・"+b.mins+"分":""}${b.ty==="g"&&b.mins?"・"+b.mins+"分":""}</span></span></li>`}).join("");
+ document.getElementById("det").innerHTML=`
+ <h2>${x.m}/${x.d}（${x.w}）</h2><p class="kind">${x.kind}${x.k===tk?"　・今日":""}</p>
+ <div class="sum"><div class="pill"><b>${tot?hm(tot):"なし"}</b><span>勉強時間</span></div><div class="pill"><b>${n?c+"/"+n:"—"}</b><span>やること</span></div></div>
+ ${n?`<h3>やること</h3><ul class="tasks">${x.t.map((s,j)=>`<li><button class="task" type="button" data-k="${x.k}" data-i="${j}" aria-pressed="${has(x.k,j)}"><span class="box"></span><span class="tx">${s}</span></button></li>`).join("")}</ul>`:""}
+ <h3>1日の流れ</h3><ul class="tl">${tl}</ul>
+ ${x.note?`<p class="note">${x.note}</p>`:""}
+ <div class="navd"><button class="btn" type="button" id="prev" ${i?"":"disabled"}>前の日</button><button class="btn" type="button" id="next" ${i<D.length-1?"":"disabled"}>次の日</button></div>`;
+}
+function stats(){
+ let all=0,done=0;D.forEach(x=>{all+=x.t.length;done+=x.t.filter((_,i)=>has(x.k,i)).length});
+ const pct=all?Math.round(done/all*100):0;
+ document.getElementById("pct").textContent=pct+"%";
+ document.getElementById("cntAll").textContent=done+" / "+all+" 項目";
+ document.getElementById("barAll").style.width=pct+"%";
+ const left=Math.round((new Date(2027,0,16)-new Date(now.getFullYear(),now.getMonth(),now.getDate()))/864e5);
+ document.getElementById("left").textContent=left>0?"あと"+left+"日":left===0?"今日":"終了";
+}
+function all(){drawCal();drawDet();stats()}
+function pick(k,scroll){sel=k;mon=byK[k].m;try{history.replaceState(null,"","#d"+k)}catch(e){location.hash="d"+k}all();
+ if(scroll&&innerWidth<900)document.getElementById("det").scrollIntoView({behavior:"smooth",block:"start"})}
+all();
+
+let db=null,uid=null;const q={};
+function save(k){
+ try{localStorage.setItem(LS,JSON.stringify(st))}catch(e){}
+ if(!db||!uid)return;const done=(st[k]||[]).slice();
+ q[k]=(q[k]||Promise.resolve()).then(()=>db.doc("data/users/"+uid+"/"+k).set({k,done})).catch(()=>{document.getElementById("sync").textContent="保存に失敗（この端末には保存）"});
+}
+document.getElementById("grid").addEventListener("click",e=>{const b=e.target.closest(".cell[data-k]");if(b)pick(b.dataset.k,true)});
+document.getElementById("det").addEventListener("click",e=>{
+ const t=e.target.closest(".task");
+ if(t){const k=t.dataset.k,i=+t.dataset.i;const a=new Set(st[k]||[]);a.has(i)?a.delete(i):a.add(i);st[k]=[...a].sort();
+  all();save(k);const nb=document.querySelector(`.task[data-k="${k}"][data-i="${i}"]`);if(nb)nb.focus();return}
+ const i=D.findIndex(x=>x.k===sel);
+ if(e.target.id==="prev"&&i>0)pick(D[i-1].k,false);
+ if(e.target.id==="next"&&i<D.length-1)pick(D[i+1].k,false);
+});
+document.getElementById("m12").addEventListener("click",()=>{mon=12;drawCal()});
+document.getElementById("m1").addEventListener("click",()=>{mon=1;drawCal()});
+document.getElementById("goToday").addEventListener("click",()=>pick(byK[tk]?tk:(tk<D[0].k?D[0].k:D[D.length-1].k),true));
+addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(h.startsWith("d")&&byK[h.slice(1)]&&h.slice(1)!==sel)pick(h.slice(1),false)});
+
+(async()=>{try{
+ if(!window.claude||!claude.use)return;
+ const [d,u]=await Promise.all([claude.use("db"),claude.use("user")]);
+ if(!d||!u)return;uid=await u.id();if(!uid)return;db=d;
+ document.getElementById("sync").textContent="読み込み中…";
+ db.collection("data/users/"+uid).onSnapshot(s=>{
+  s.docs.forEach(x=>{const v=x.data();const k=v.k||x.id;if(Array.isArray(v.done))st[k]=v.done.slice()});
+  try{localStorage.setItem(LS,JSON.stringify(st))}catch(e){}
+  all();document.getElementById("sync").textContent="チェックはアカウントに保存（どの端末でも同じ）";
+ },()=>{document.getElementById("sync").textContent="この端末に保存"});
+}catch(e){}})();
+}
+</script>
+</body>
+</html>

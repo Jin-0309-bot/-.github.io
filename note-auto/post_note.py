@@ -66,7 +66,11 @@ def to_html(body: str):
             blocks.append(f"<h2>{html.escape(text)}</h2>")
         else:
             text = s
-            blocks.append(f"<p>{html.escape(text)}</p>")
+            t = html.escape(text)
+            # URLだけの行は、押せるリンクにする
+            if re.fullmatch(r"https?://\S+", text):
+                t = f'<a href="{t}">{t}</a>'
+            blocks.append(f"<p>{t}</p>")
         if after_mark and first_paid is None:
             first_paid = text
     return "".join(blocks), first_paid
